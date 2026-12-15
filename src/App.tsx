@@ -9,6 +9,10 @@ import { InspirationPage } from './features/client/InspirationPage'
 import { ProfilePage } from './features/client/ProfilePage'
 import { SavedPage } from './features/client/SavedPage'
 import { VisitsPage } from './features/client/VisitsPage'
+import { LooksPage } from './features/technician/LooksPage'
+import { PricesPage } from './features/technician/PricesPage'
+import { StudioPage as TechnicianStudioPage } from './features/technician/StudioPage'
+import { TechnicianLayout } from './features/technician/ui'
 import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
 import { HomePage } from './features/auth/pages/HomePage'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
@@ -52,13 +56,14 @@ function App() {
         path={paths.technician}
         element={
           <RequireAuth role="NAIL_TECH">
-            <AccountPage
-              title="Technician account"
-              lede="You are signed in as a nail technician. Studio tools come after this step. You can review your account here."
-            />
+            <TechnicianLayout />
           </RequireAuth>
         }
-      />
+      >
+        <Route index element={<TechnicianStudioPage />} />
+        <Route path="looks" element={<LooksPage />} />
+        <Route path="prices" element={<PricesPage />} />
+      </Route>
       <Route
         path={paths.admin}
         element={
