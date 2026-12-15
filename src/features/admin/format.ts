@@ -45,6 +45,28 @@ const actions: Record<string, string> = {
   ADMIN_PROVISIONED: 'Administrator provisioned',
 }
 
+export const actionChoices = Object.entries(actions).map(([value, label]) => ({ value, label }))
+
 export function actionLabel(action: string): string {
-  return actions[action] ?? action
+  return actions[action] ?? 'Other action'
+}
+
+export function isKnownAction(action: string): boolean {
+  return Object.prototype.hasOwnProperty.call(actions, action)
+}
+
+export function isDesignMissing(report: { status: string; designUrl: string }, imageFailed = false): boolean {
+  if (report.status === 'REMOVED') return true
+  if (!report.designUrl.trim()) return true
+  return imageFailed
+}
+
+export function auditReason(metadata: Record<string, string | null> | null): string | null {
+  if (!metadata) return null
+  const note = metadata.note?.trim()
+  if (note) return note
+  if (metadata.from || metadata.to) {
+    return `From ${metadata.from ?? 'none'} to ${metadata.to ?? 'none'}`
+  }
+  return null
 }

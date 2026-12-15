@@ -48,6 +48,10 @@ export function uploadInspiration(file: File, onProgress: (ratio: number) => voi
   return uploadWithProgress('/images/inspiration', file, onProgress) as Promise<StoredImage>
 }
 
+export function replaceImage(id: string, file: File, onProgress: (ratio: number) => void): Promise<StoredImage> {
+  return uploadWithProgress(`/images/${encodeURIComponent(id)}`, file, onProgress) as Promise<StoredImage>
+}
+
 export function imageMetadata(id: string): Promise<StoredImage> {
   return authorizedJson<StoredImage>('GET', `/images/${encodeURIComponent(id)}`)
 }

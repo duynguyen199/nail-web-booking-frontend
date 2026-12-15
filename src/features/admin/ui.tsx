@@ -15,7 +15,7 @@ export function AdminLayout() {
   const { logout } = useAuth()
   return (
     <div className="min-h-dvh bg-[#f3ebe4] text-[#2c211c]" style={font}>
-      <header className="mx-auto flex w-full max-w-[32rem] items-center justify-between px-4 py-4">
+      <header className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] items-center justify-between px-4 py-4">
         <p className="text-lg font-bold text-[#6e2c3a]">Studio desk</p>
         <button
           type="button"
@@ -27,18 +27,18 @@ export function AdminLayout() {
           Sign out
         </button>
       </header>
-      <main className="mx-auto w-full max-w-[32rem] px-4 pb-28">
+      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-28">
         <Outlet />
       </main>
       <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
-        <div className="mx-auto grid w-full max-w-[32rem] grid-cols-4">
+        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-4">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `flex min-h-14 items-center justify-center text-sm font-semibold ${
+                `flex min-h-14 items-center justify-center px-1 text-center text-xs font-semibold sm:text-sm ${
                   isActive ? 'text-[#6e2c3a]' : 'text-[#6d5b55]'
                 }`
               }
@@ -99,6 +99,14 @@ export function PrimaryButton({
     >
       {children}
     </button>
+  )
+}
+
+export function DesignRemovedPlaceholder() {
+  return (
+    <div className="flex aspect-square items-center justify-center bg-[#f4e4e6] px-4 text-center text-sm font-semibold text-[#6e2c3a]">
+      Design removed
+    </div>
   )
 }
 

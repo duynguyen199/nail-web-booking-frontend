@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
+import { useConfirm } from '../confirmContext'
 import { addDesignPhoto, deletePhoto, linkDesign, listDesigns, listOfferings, replacePhoto, uploadDesign } from './api'
 import { photoFileError } from './studio'
 import { money, minutes } from '../client/format'
@@ -10,6 +11,7 @@ import type { PortfolioDesign, TechnicianOffering } from './types'
 
 export function LooksPage() {
   const { user } = useAuth()
+  const confirm = useConfirm()
   const [designs, setDesigns] = useState<PortfolioDesign[]>([])
   const [offerings, setOfferings] = useState<TechnicianOffering[]>([])
   const [links, setLinks] = useState<Record<string, string>>({})
@@ -18,6 +20,7 @@ export function LooksPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [uploadRatio, setUploadRatio] = useState<number | null>(null)
   const [uploadName, setUploadName] = useState<string | null>(null)
+  const [previews, setPreviews] = useState<string[]>([])
   const [busy, setBusy] = useState<string | null>(null)
 
   useEffect(() => {
@@ -60,6 +63,8 @@ export function LooksPage() {
         return
       }
     }
+    const urls = list.map((file) => URL.createObjectURL(file))
+    setPreviews(urls)
     try {
       for (const file of list) {
         setUploadName(file.name)
@@ -69,8 +74,10 @@ export function LooksPage() {
       await refresh()
       setNotice(list.length === 1 ? 'Look uploaded.' : `${list.length} looks uploaded.`)
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'The look could not be uploaded.'))
+      setError(authErrorMessage(reason, 'The look could not be uploaded. You can try those files again.'))
     } finally {
+      urls.forEach((url) => URL.revokeObjectURL(url))
+      setPreviews([])
       setUploadRatio(null)
       setUploadName(null)
     }
@@ -85,14 +92,18 @@ export function LooksPage() {
     }
     setBusy(designId)
     setError(null)
+    const preview = URL.createObjectURL(file)
+    setPreviews([preview])
     setUploadName(file.name)
     setUploadRatio(0)
     try {
       await addDesignPhoto(designId, file, setUploadRatio)
       await refresh()
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'The photo could not be added.'))
+      setError(authErrorMessage(reason, 'The photo could not be added. You can try that file again.'))
     } finally {
+      URL.revokeObjectURL(preview)
+      setPreviews([])
       setBusy(null)
       setUploadRatio(null)
       setUploadName(null)
@@ -108,14 +119,18 @@ export function LooksPage() {
     }
     setBusy(imageId)
     setError(null)
+    const preview = URL.createObjectURL(file)
+    setPreviews([preview])
     setUploadName(file.name)
     setUploadRatio(0)
     try {
       await replacePhoto(imageId, file, setUploadRatio)
       await refresh()
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'The photo could not be replaced.'))
+      setError(authErrorMessage(reason, 'The photo could not be replaced. The previous photo is still in place.'))
     } finally {
+      URL.revokeObjectURL(preview)
+      setPreviews([])
       setBusy(null)
       setUploadRatio(null)
       setUploadName(null)
@@ -123,6 +138,12 @@ export function LooksPage() {
   }
 
   async function onDelete(imageId: string) {
+    const accepted = await confirm({
+      title: 'Remove this photo?',
+      body: 'If it is the last photo, the design row can remain because the API does not delete a design.',
+      confirmLabel: 'Remove photo',
+    })
+    if (!accepted) return
     setBusy(imageId)
     setError(null)
     try {
@@ -184,6 +205,15 @@ export function LooksPage() {
       </label>
       {uploadName ? <p className="mt-2 text-sm text-[#6d5b55]">{uploadName}</p> : null}
       <ProgressBar ratio={uploadRatio} />
+      {previews.length > 0 ? (
+        <ul className="mt-3 grid grid-cols-3 gap-2">
+          {previews.map((src) => (
+            <li key={src}>
+              <img src={src} alt="" className="aspect-square w-full rounded-2xl object-cover" />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {designs.length === 0 ? <p className="mt-4 text-sm text-[#6d5b55]">No looks yet.</p> : null}
       <ul className="mt-4 space-y-4">
         {designs.map((design) => {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
+import { useConfirm } from '../confirmContext'
 import { roleLabel, technicianLabel } from '../auth/labels'
 import type { PublicUser } from '../auth/types'
 import { approveTechnician, reactivateAccount, rejectTechnician, searchUsers, setRole, suspendAccount } from './api'
@@ -29,6 +30,7 @@ const technicianFilters = [
 
 export function PeoplePage() {
   const { user, logoutAll } = useAuth()
+  const confirm = useConfirm()
   const [q, setQ] = useState('')
   const [role, setRoleFilter] = useState('')
   const [accountStatus, setAccountStatus] = useState('')
@@ -106,9 +108,28 @@ export function PeoplePage() {
     }
   }
 
+  async function guarded(
+    title: string,
+    body: string,
+    label: string,
+    personId: string,
+    action: (note?: string) => Promise<PublicUser>,
+    done: string,
+  ) {
+    const accepted = await confirm({ title, body, confirmLabel: label })
+    if (!accepted) return
+    await run(personId, action, done)
+  }
+
   async function onRole(person: PublicUser) {
     const next = rolesDraft[person.id]
     if (!next || next === person.role) return
+    const accepted = await confirm({
+      title: 'Change this role?',
+      body: 'They will be signed out of every device.',
+      confirmLabel: 'Save role',
+    })
+    if (!accepted) return
     setBusyId(person.id)
     setError(null)
     try {
@@ -171,21 +192,41 @@ export function PeoplePage() {
                   </label>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {person.role === 'NAIL_TECH' && person.technicianStatus !== 'APPROVED' ? (
-                      <QuietButton disabled={busyId === person.id} onClick={() => void run(person.id, (note) => approveTechnician(person.id, note), 'Technician approved.')}>
+                      <QuietButton
+                        disabled={busyId === person.id}
+                        onClick={() =>
+                          void guarded('Approve this technician?', 'Their studio becomes visible to clients.', 'Approve', person.id, (note) => approveTechnician(person.id, note), 'Technician approved.')
+                        }
+                      >
                         Approve
                       </QuietButton>
                     ) : null}
                     {person.role === 'NAIL_TECH' && person.technicianStatus !== 'REJECTED' ? (
-                      <QuietButton disabled={busyId === person.id} onClick={() => void run(person.id, (note) => rejectTechnician(person.id, note), 'Technician rejected.')}>
+                      <QuietButton
+                        disabled={busyId === person.id}
+                        onClick={() =>
+                          void guarded('Reject this technician?', 'They stay signed out until a later approval.', 'Reject', person.id, (note) => rejectTechnician(person.id, note), 'Technician rejected.')
+                        }
+                      >
                         Reject
                       </QuietButton>
                     ) : null}
                     {person.accountStatus === 'ACTIVE' ? (
-                      <QuietButton disabled={busyId === person.id} onClick={() => void run(person.id, (note) => suspendAccount(person.id, note), 'Account suspended.')}>
+                      <QuietButton
+                        disabled={busyId === person.id}
+                        onClick={() =>
+                          void guarded('Suspend this account?', 'They are signed out and cannot sign in until you reactivate them.', 'Suspend', person.id, (note) => suspendAccount(person.id, note), 'Account suspended.')
+                        }
+                      >
                         Suspend
                       </QuietButton>
                     ) : (
-                      <QuietButton disabled={busyId === person.id} onClick={() => void run(person.id, (note) => reactivateAccount(person.id, note), 'Account reactivated.')}>
+                      <QuietButton
+                        disabled={busyId === person.id}
+                        onClick={() =>
+                          void guarded('Reactivate this account?', 'They can sign in again.', 'Reactivate', person.id, (note) => reactivateAccount(person.id, note), 'Account reactivated.')
+                        }
+                      >
                         Reactivate
                       </QuietButton>
                     )}
@@ -222,7 +263,13 @@ export function PeoplePage() {
       <button
         type="button"
         onClick={() => {
-          void logoutAll()
+          void confirm({
+            title: 'Sign out everywhere?',
+            body: 'This browser and every other device using this account will be signed out.',
+            confirmLabel: 'Sign out everywhere',
+          }).then((accepted) => {
+            if (accepted) void logoutAll()
+          })
         }}
         className="mt-6 min-h-12 w-full rounded-full border border-[#c48b93] text-base font-semibold text-[#6e2c3a]"
       >

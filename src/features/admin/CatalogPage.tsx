@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { authErrorMessage } from '../auth/api'
+import { useConfirm } from '../confirmContext'
 import { assignCategory, createCategory, deleteCategory, listCategories, listServices, updateCategory } from './api'
 import { Alert, Notice, Panel, PrimaryButton, QuietButton, fieldClass } from './ui'
 import type { CatalogService, ServiceCategory } from './types'
 
 export function CatalogPage() {
+  const confirm = useConfirm()
   const [categories, setCategories] = useState<ServiceCategory[]>([])
   const [services, setServices] = useState<CatalogService[]>([])
   const [drafts, setDrafts] = useState<Record<string, { name: string; description: string }>>({})
@@ -115,6 +117,12 @@ export function CatalogPage() {
   }
 
   async function onDelete(category: ServiceCategory) {
+    const accepted = await confirm({
+      title: 'Delete this category?',
+      body: 'This only works when no service still uses it.',
+      confirmLabel: 'Delete category',
+    })
+    if (!accepted) return
     setBusyId(category.id)
     setError(null)
     try {

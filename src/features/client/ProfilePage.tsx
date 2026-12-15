@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
-import { getClientProfile, saveClientProfile, uploadAvatar } from './api'
+import { useConfirm } from '../confirmContext'
+import { imageIdFromUrl } from '../uploads'
+import { deleteImage, getClientProfile, saveClientProfile, uploadAvatar } from './api'
 import { Alert, Notice, Panel, PrimaryButton, ProgressBar } from './ui'
 import { MAX_IMAGE_BYTES, SUGGESTED_COLORS, SUGGESTED_LENGTHS, SUGGESTED_SHAPES, type NailPreferences } from './types'
 
@@ -11,6 +13,7 @@ const emptyPreferences: NailPreferences = { shapes: [], lengths: [], colors: [],
 
 export function ProfilePage() {
   const { logoutAll } = useAuth()
+  const confirm = useConfirm()
   const [fullName, setFullName] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
   const [email, setEmail] = useState('')
@@ -20,6 +23,7 @@ export function ProfilePage() {
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [uploadRatio, setUploadRatio] = useState<number | null>(null)
+  const [localPreview, setLocalPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [fieldError, setFieldError] = useState<string | null>(null)
@@ -83,15 +87,40 @@ export function ProfilePage() {
       setError('That photo is larger than 5 MB.')
       return
     }
+    const preview = URL.createObjectURL(file)
+    setLocalPreview(preview)
     setUploadRatio(0)
     try {
       await uploadAvatar(file, setUploadRatio)
       const profile = await getClientProfile()
       setAvatarUrl(profile.avatarUrl)
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'The photo could not be uploaded.'))
+      setError(authErrorMessage(reason, 'The photo could not be uploaded. The previous photo is still in place.'))
     } finally {
+      URL.revokeObjectURL(preview)
+      setLocalPreview(null)
       setUploadRatio(null)
+    }
+  }
+
+  async function onRemoveAvatar() {
+    const id = imageIdFromUrl(avatarUrl)
+    if (!id) {
+      setError('Upload a new photo to replace this one.')
+      return
+    }
+    const accepted = await confirm({
+      title: 'Remove your profile photo?',
+      body: 'Your account stays. You can upload another photo afterward.',
+      confirmLabel: 'Remove photo',
+    })
+    if (!accepted) return
+    setError(null)
+    try {
+      await deleteImage(id)
+      setAvatarUrl(null)
+    } catch (reason: unknown) {
+      setError(authErrorMessage(reason, 'The photo could not be removed.'))
     }
   }
 
@@ -154,8 +183,8 @@ export function ProfilePage() {
         </div>
       ) : null}
       <div className="flex items-center gap-4">
-        {avatarUrl ? (
-          <img src={avatarUrl} alt="" className="h-20 w-20 rounded-full object-cover" />
+        {localPreview || avatarUrl ? (
+          <img src={localPreview || avatarUrl || ''} alt="" className="h-20 w-20 rounded-full object-cover" />
         ) : (
           <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#f4e4e6] text-sm text-[#6e2c3a]">
             Photo
@@ -173,6 +202,11 @@ export function ProfilePage() {
             }}
           />
         </label>
+        {avatarUrl ? (
+          <button type="button" onClick={() => void onRemoveAvatar()} className="min-h-11 text-sm font-semibold text-[#6e2c3a]">
+            Remove photo
+          </button>
+        ) : null}
       </div>
       <ProgressBar ratio={uploadRatio} />
       <p className="mt-2 text-sm text-[#6d5b55]">JPEG, PNG, or WebP up to 5 MB. {email}</p>
@@ -230,7 +264,13 @@ export function ProfilePage() {
       <button
         type="button"
         onClick={() => {
-          void logoutAll()
+          void confirm({
+            title: 'Sign out everywhere?',
+            body: 'This browser and every other device using this account will be signed out.',
+            confirmLabel: 'Sign out everywhere',
+          }).then((accepted) => {
+            if (accepted) void logoutAll()
+          })
         }}
         className="mt-6 min-h-12 w-full rounded-full border border-[#c48b93] text-base font-semibold text-[#6e2c3a]"
       >

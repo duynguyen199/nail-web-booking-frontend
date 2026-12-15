@@ -59,4 +59,5 @@ export type UserQuery = {
   accountStatus?: string
   technicianStatus?: string
   page?: number
+  limit?: number
 }

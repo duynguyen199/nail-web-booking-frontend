@@ -1,13 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { AuthApiError, authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
-import { createTechnician, getMyTechnician, saveTechnician, uploadAvatar, uploadCover } from './api'
+import { useConfirm } from '../confirmContext'
+import { imageIdFromUrl } from '../uploads'
+import { createTechnician, deletePhoto, getMyTechnician, saveTechnician, uploadAvatar, uploadCover } from './api'
 import { approvalCopy, dayLabel, emptyHours, hoursPayload, photoFileError, readHours, validPhone, validWebsite, validZone } from './studio'
 import { Alert, Notice, Panel, PrimaryButton, ProgressBar, fieldClass } from './ui'
 import { SUGGESTED_SPECIALTIES, WEEKDAYS, type TechnicianProfile, type Weekday } from './types'
 
 export function StudioPage() {
   const auth = useAuth()
+  const confirm = useConfirm()
   const [profile, setProfile] = useState<TechnicianProfile | null>(null)
   const [missing, setMissing] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -30,6 +34,7 @@ export function StudioPage() {
   const [pending, setPending] = useState(false)
   const [uploadRatio, setUploadRatio] = useState<number | null>(null)
   const [uploadLabel, setUploadLabel] = useState<string | null>(null)
+  const [localPreview, setLocalPreview] = useState<{ kind: 'profile' | 'cover'; src: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
 
@@ -109,6 +114,8 @@ export function StudioPage() {
       return
     }
     setError(null)
+    const preview = URL.createObjectURL(file)
+    setLocalPreview({ kind, src: preview })
     setUploadLabel(kind === 'cover' ? 'Cover photo' : 'Profile photo')
     setUploadRatio(0)
     try {
@@ -116,10 +123,34 @@ export function StudioPage() {
       else await uploadAvatar(file, setUploadRatio)
       applyProfile(await getMyTechnician())
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'The photo could not be uploaded.'))
+      setError(authErrorMessage(reason, 'The photo could not be uploaded. The previous photo is still in place.'))
     } finally {
+      URL.revokeObjectURL(preview)
+      setLocalPreview(null)
       setUploadRatio(null)
       setUploadLabel(null)
+    }
+  }
+
+  async function onRemovePhoto(kind: 'profile' | 'cover') {
+    const url = kind === 'cover' ? profile?.coverImageUrl : profile?.profilePictureUrl || profile?.avatarUrl
+    const id = imageIdFromUrl(url)
+    if (!id) {
+      setError('Upload a new photo to replace this one.')
+      return
+    }
+    const accepted = await confirm({
+      title: kind === 'cover' ? 'Remove the cover photo?' : 'Remove the profile photo?',
+      body: 'You can upload another one after it is deleted.',
+      confirmLabel: 'Remove photo',
+    })
+    if (!accepted) return
+    setError(null)
+    try {
+      await deletePhoto(id)
+      applyProfile(await getMyTechnician())
+    } catch (reason: unknown) {
+      setError(authErrorMessage(reason, 'The photo could not be removed.'))
     }
   }
 
@@ -214,7 +245,8 @@ export function StudioPage() {
   }
 
   const status = approvalCopy(profile?.technicianStatus ?? auth.user?.technicianStatus ?? 'PENDING')
-  const portrait = profile?.profilePictureUrl || profile?.avatarUrl
+  const portrait = localPreview?.kind === 'profile' ? localPreview.src : profile?.profilePictureUrl || profile?.avatarUrl
+  const cover = localPreview?.kind === 'cover' ? localPreview.src : profile?.coverImageUrl
 
   return (
     <Panel
@@ -224,6 +256,14 @@ export function StudioPage() {
       <div className="mb-4 rounded-3xl bg-[#fffaf7] px-4 py-4">
         <p className="text-sm font-semibold text-[#6e2c3a]">{status.title}</p>
         <p className="mt-1 text-sm leading-5 text-[#6d5b55]">{status.detail}</p>
+        {profile?.username ? (
+          <Link to={`/studio/${encodeURIComponent(profile.username)}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-[#6e2c3a]">
+            Preview public studio
+          </Link>
+        ) : null}
+        {profile && profile.technicianStatus !== 'APPROVED' ? (
+          <p className="mt-2 text-sm leading-5 text-[#6d5b55]">Clients cannot open this studio until an administrator approves it.</p>
+        ) : null}
       </div>
       <Alert message={error} />
       {saved ? (
@@ -232,8 +272,8 @@ export function StudioPage() {
         </div>
       ) : null}
       <div className="overflow-hidden rounded-3xl bg-[#fffaf7]">
-        {profile?.coverImageUrl ? (
-          <img src={profile.coverImageUrl} alt="" className="aspect-[2/1] w-full object-cover" />
+        {cover ? (
+          <img src={cover} alt="" className="aspect-[2/1] w-full object-cover" />
         ) : (
           <div className="flex aspect-[2/1] items-center justify-center bg-[#f4e4e6] text-sm text-[#6e2c3a]">Cover photo</div>
         )}
@@ -246,6 +286,16 @@ export function StudioPage() {
           <div className="flex flex-1 flex-col gap-2">
             <FileButton label="Profile photo" disabled={!profile} onFile={(file) => void onPhoto('profile', file)} />
             <FileButton label="Cover photo" disabled={!profile} onFile={(file) => void onPhoto('cover', file)} />
+            {profile?.profilePictureUrl || profile?.avatarUrl ? (
+              <button type="button" onClick={() => void onRemovePhoto('profile')} className="min-h-11 text-left text-sm font-semibold text-[#6e2c3a]">
+                Remove profile photo
+              </button>
+            ) : null}
+            {profile?.coverImageUrl ? (
+              <button type="button" onClick={() => void onRemovePhoto('cover')} className="min-h-11 text-left text-sm font-semibold text-[#6e2c3a]">
+                Remove cover photo
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
@@ -330,7 +380,13 @@ export function StudioPage() {
       <button
         type="button"
         onClick={() => {
-          void auth.logoutAll()
+          void confirm({
+            title: 'Sign out everywhere?',
+            body: 'This browser and every other device using this account will be signed out.',
+            confirmLabel: 'Sign out everywhere',
+          }).then((accepted) => {
+            if (accepted) void auth.logoutAll()
+          })
         }}
         className="mt-6 min-h-12 w-full rounded-full border border-[#c48b93] text-base font-semibold text-[#6e2c3a]"
       >

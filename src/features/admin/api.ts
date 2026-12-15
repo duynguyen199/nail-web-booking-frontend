@@ -63,12 +63,23 @@ export function listServices(page = 1): Promise<ServicePage> {
   return authorizedJson<ServicePage>('GET', `/services?page=${page}&limit=50`)
 }
 
-export function listReports(status?: string, page = 1): Promise<Page<DesignReport>> {
-  return authorizedJson<Page<DesignReport>>('GET', `/admin/design-reports${queryString({ status, page, limit: 20 })}`)
+export async function listReports(status?: string, page = 1): Promise<Page<DesignReport>> {
+  const result = await authorizedJson<Page<unknown>>('GET', `/admin/design-reports${queryString({ status, page, limit: 20 })}`)
+  const rows = Array.isArray(result?.data) ? result.data : []
+  return {
+    data: rows.map(normalizeReport).filter((row): row is DesignReport => row !== null),
+    page: typeof result?.page === 'number' ? result.page : page,
+    limit: typeof result?.limit === 'number' ? result.limit : 20,
+    total: typeof result?.total === 'number' ? result.total : rows.length,
+    totalPages: typeof result?.totalPages === 'number' ? result.totalPages : 1,
+  }
 }
 
-export function dismissReport(id: string): Promise<DesignReport> {
-  return authorizedJson<DesignReport>('POST', `/admin/design-reports/${encodeURIComponent(id)}/dismiss`, {})
+export async function dismissReport(id: string): Promise<DesignReport> {
+  const result = await authorizedJson<unknown>('POST', `/admin/design-reports/${encodeURIComponent(id)}/dismiss`, {})
+  const report = normalizeReport(result)
+  if (!report) throw new Error('The report could not be read.')
+  return report
 }
 
 export function removeReportedDesign(id: string): Promise<{ reportId: string; designId: string }> {
@@ -77,6 +88,31 @@ export function removeReportedDesign(id: string): Promise<{ reportId: string; de
 
 export function listAudit(action?: string, page = 1): Promise<Page<AuditEntry>> {
   return authorizedJson<Page<AuditEntry>>('GET', `/admin/audit-logs${queryString({ action, page, limit: 20 })}`)
+}
+
+function text(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback
+}
+
+export function normalizeReport(value: unknown): DesignReport | null {
+  if (!value || typeof value !== 'object') return null
+  const row = value as Record<string, unknown>
+  const id = text(row.id)
+  if (!id) return null
+  const status = text(row.status, 'OPEN')
+  return {
+    id,
+    portfolioImageId: text(row.portfolioImageId),
+    designUrl: text(row.designUrl),
+    designKey: text(row.designKey),
+    techId: text(row.techId),
+    reporterId: text(row.reporterId),
+    reporterUsername: text(row.reporterUsername, 'Unknown'),
+    reason: text(row.reason),
+    status: status === 'DISMISSED' || status === 'REMOVED' ? status : 'OPEN',
+    createdAt: text(row.createdAt),
+    resolvedAt: typeof row.resolvedAt === 'string' ? row.resolvedAt : null,
+  }
 }
 
 function noteBody(note?: string): { note?: string } {
