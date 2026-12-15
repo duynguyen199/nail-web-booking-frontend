@@ -1,14 +1,8 @@
 import axios from 'axios'
 import { useQuery } from '@tanstack/react-query'
-import type {
-  NailService,
-  PortfolioImage,
-  ServiceListResponse,
-  StudioData,
-  TechListResponse,
-  TechProfile,
-} from './types'
+import type { PortfolioImage, StudioData, TechListResponse, TechProfile } from './types'
 import { slugify } from './format'
+import { sampleStudio } from './sample'
 
 const configured = import.meta.env.VITE_API_BASE_URL?.trim()
 const baseURL = (configured ? configured : 'http://localhost:3001').replace(/\/$/, '')
@@ -92,22 +86,19 @@ async function loadPhotos(userId: string): Promise<PortfolioImage[]> {
   return Array.isArray(data) ? data.filter((photo) => photo.id) : []
 }
 
-async function loadServices(): Promise<NailService[]> {
-  try {
-    const { data } = await studioApi.get<ServiceListResponse>('/services', {
-      params: { page: 1, limit: 50, sortPrice: 'asc' },
-    })
-    const services = Array.isArray(data?.data) ? data.data : []
-    return services.filter((service) => service.isActive !== false && service.id && service.name)
-  } catch {
-    return []
-  }
+function usesSampleStudio(): boolean {
+  return !import.meta.env.VITE_API_BASE_URL?.trim() && import.meta.env.PROD
 }
 
 export async function loadStudio(slug: string): Promise<StudioData> {
+  if (usesSampleStudio()) {
+    const sample = sampleStudio(slug)
+    if (!sample) throw missingStudio()
+    return sample
+  }
   const profile = await findProfile(slug)
-  const [photos, services] = await Promise.all([loadPhotos(profile.user.id), loadServices()])
-  return { profile, photos, services }
+  const photos = await loadPhotos(profile.user.id)
+  return { profile, photos }
 }
 
 export function useStudio(slug: string) {

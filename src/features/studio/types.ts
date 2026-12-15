@@ -23,33 +23,28 @@ export type TechListResponse = {
   totalPages?: number
 }
 
+export type LinkedService = {
+  id?: string
+  serviceId?: string
+  techId?: string
+  name?: string | null
+  description?: string | null
+  price?: number | null
+  durationMinutes?: number | null
+  isActive?: boolean
+}
+
 export type PortfolioImage = {
   id: string
   techId: string
   key?: string
   url: string
   createdAt?: string
-}
-
-export type NailService = {
-  id: string
-  name: string
-  description?: string
-  durationMinutes: number
-  price: number
-  isActive?: boolean
-}
-
-export type ServiceListResponse = {
-  data: NailService[]
-  total?: number
-  page?: number
-  limit?: number
-  totalPages?: number
+  service?: LinkedService | null
 }
 
 export type StudioData = {
   profile: TechProfile
   photos: PortfolioImage[]
-  services: NailService[]
+  sample?: boolean
 }

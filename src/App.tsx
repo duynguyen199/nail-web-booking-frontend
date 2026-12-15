@@ -1,31 +1,97 @@
-import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
+import { useAuth } from './features/auth/context'
+import { paths } from './features/auth/config'
+import { RequireAuth } from './features/auth/pages/AccountPage'
+import { AuditPage } from './features/admin/AuditPage'
+import { CatalogPage } from './features/admin/CatalogPage'
+import { PeoplePage } from './features/admin/PeoplePage'
+import { ReportsPage } from './features/admin/ReportsPage'
+import { AdminLayout } from './features/admin/ui'
+import { ClientLayout } from './features/client/ui'
+import { DesignsPage } from './features/client/DesignsPage'
+import { ExplorePage } from './features/client/ExplorePage'
+import { InspirationPage } from './features/client/InspirationPage'
+import { ProfilePage } from './features/client/ProfilePage'
+import { SavedPage } from './features/client/SavedPage'
+import { VisitsPage } from './features/client/VisitsPage'
+import { LooksPage } from './features/technician/LooksPage'
+import { PricesPage } from './features/technician/PricesPage'
+import { StudioPage as TechnicianStudioPage } from './features/technician/StudioPage'
+import { TechnicianLayout } from './features/technician/ui'
+import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
+import { HomePage } from './features/auth/pages/HomePage'
+import { RegisterPage } from './features/auth/pages/RegisterPage'
+import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage'
+import { SignInPage } from './features/auth/pages/SignInPage'
+import { VerifyEmailPage } from './features/auth/pages/VerifyEmailPage'
+import { AuthCard, AuthShell, SessionLoading } from './features/auth/ui'
 import BookingReviewPage from './features/studio/BookingReviewPage'
 import StudioPage from './features/studio/StudioPage'
 
-const LoginForm = lazy(() => import('./features/auth/page/LoginPage/LoginForm'))
-const RegisterForm = lazy(() => import('./features/auth/page/RegisterPage/RegisterForm'))
-
 function App() {
+  const { status } = useAuth()
+  if (status === 'loading') return <SessionLoading />
+
   return (
-    <Suspense fallback={null}>
-      <Routes>
-        <Route path="/" element={<RegisterForm />} />
-        <Route path="/studio/:slug/book/:designId" element={<BookingReviewPage />} />
-        <Route path="/studio/:slug" element={<StudioPage />} />
-        <Route path="/login" element={<LoginForm />} />
-        <Route path="/register" element={<RegisterForm />} />
-        <Route path="*" element={<MissingPage />} />
-      </Routes>
-    </Suspense>
+    <Routes>
+      <Route path={paths.home} element={<HomePage />} />
+      <Route path="/studio/:slug/book/:designId" element={<BookingReviewPage />} />
+      <Route path="/studio/:slug" element={<StudioPage />} />
+      <Route path={paths.signIn} element={<SignInPage />} />
+      <Route path={paths.register} element={<RegisterPage />} />
+      <Route path={paths.verifyEmail} element={<VerifyEmailPage />} />
+      <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
+      <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
+      <Route
+        path={paths.client}
+        element={
+          <RequireAuth role="CLIENT">
+            <ClientLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<ExplorePage />} />
+        <Route path="technicians/:techUserId" element={<DesignsPage />} />
+        <Route path="saved" element={<SavedPage />} />
+        <Route path="inspiration" element={<InspirationPage />} />
+        <Route path="visits" element={<VisitsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+      </Route>
+      <Route
+        path={paths.technician}
+        element={
+          <RequireAuth role="NAIL_TECH">
+            <TechnicianLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<TechnicianStudioPage />} />
+        <Route path="looks" element={<LooksPage />} />
+        <Route path="prices" element={<PricesPage />} />
+      </Route>
+      <Route
+        path={paths.admin}
+        element={
+          <RequireAuth role="ADMIN">
+            <AdminLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<PeoplePage />} />
+        <Route path="catalog" element={<CatalogPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="audit" element={<AuditPage />} />
+      </Route>
+      <Route path="*" element={<MissingPage />} />
+    </Routes>
   )
 }
 
 function MissingPage() {
   return (
-    <main className="mx-auto max-w-[32rem] px-4 py-10 font-sans">
-      <h1 className="text-2xl font-bold">Page not found</h1>
-    </main>
+    <AuthShell>
+      <AuthCard title="Page not found" lede="That link does not match a page in this app." />
+    </AuthShell>
   )
 }
 
