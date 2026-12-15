@@ -110,6 +110,7 @@ export function normalizeReport(value: unknown): DesignReport | null {
     reporterUsername: text(row.reporterUsername, 'Unknown'),
     reason: text(row.reason),
     status: status === 'DISMISSED' || status === 'REMOVED' ? status : 'OPEN',
+    designAvailable: typeof row.designAvailable === 'boolean' ? row.designAvailable : undefined,
     createdAt: text(row.createdAt),
     resolvedAt: typeof row.resolvedAt === 'string' ? row.resolvedAt : null,
   }

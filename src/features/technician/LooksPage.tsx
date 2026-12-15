@@ -4,6 +4,7 @@ import { authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
 import { useConfirm } from '../confirmContext'
 import { addDesignPhoto, deletePhoto, linkDesign, listDesigns, listOfferings, replacePhoto, uploadDesign } from './api'
+import { isCoverPhoto } from '../client/gallery'
 import { photoFileError } from './studio'
 import { money, minutes } from '../client/format'
 import { Alert, Notice, Panel, PrimaryButton, ProgressBar } from './ui'
@@ -66,13 +67,18 @@ export function LooksPage() {
     const urls = list.map((file) => URL.createObjectURL(file))
     setPreviews(urls)
     try {
-      for (const file of list) {
+      const [first, ...rest] = list
+      if (!first) return
+      setUploadName(first.name)
+      setUploadRatio(0)
+      const created = await uploadDesign(user.id, first, setUploadRatio)
+      for (const file of rest) {
         setUploadName(file.name)
         setUploadRatio(0)
-        await uploadDesign(user.id, file, setUploadRatio)
+        await addDesignPhoto(created.id, file, setUploadRatio)
       }
       await refresh()
-      setNotice(list.length === 1 ? 'Look uploaded.' : `${list.length} looks uploaded.`)
+      setNotice(rest.length === 0 ? 'Look published.' : 'Look published with your photos.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'The look could not be uploaded. You can try those files again.'))
     } finally {
@@ -140,7 +146,7 @@ export function LooksPage() {
   async function onDelete(imageId: string) {
     const accepted = await confirm({
       title: 'Remove this photo?',
-      body: 'If it is the last photo, the design row can remain because the API does not delete a design.',
+      body: 'Clients will no longer see this photo on the look.',
       confirmLabel: 'Remove photo',
     })
     if (!accepted) return
@@ -179,18 +185,15 @@ export function LooksPage() {
   }
 
   return (
-    <Panel title="Looks" lede="Each upload becomes a design. You can add more photos, replace one, or attach a price you already saved.">
+    <Panel title="Looks" lede="Publish a look with several photos, choose the cover clients see first, and attach your price.">
       <Alert message={error} />
       {notice ? (
         <div className="mb-3">
           <Notice>{notice}</Notice>
         </div>
       ) : null}
-      <Notice>
-        The API does not delete a design or give it a name. Removing the last photo leaves the design in place.
-      </Notice>
       <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-[#6e2c3a] px-4 text-base font-semibold text-[#f6f0ea]">
-        Upload looks
+        New look
         <input
           id="portfolio-upload"
           type="file"
@@ -214,7 +217,11 @@ export function LooksPage() {
           ))}
         </ul>
       ) : null}
-      {designs.length === 0 ? <p className="mt-4 text-sm text-[#6d5b55]">No looks yet.</p> : null}
+      {designs.length === 0 ? (
+        <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm leading-5 text-[#6d5b55]">
+          You have not published a look yet.
+        </p>
+      ) : null}
       <ul className="mt-4 space-y-4">
         {designs.map((design) => {
           const picture = design.photos.find((photo) => photo.thumbnailUrl || photo.url)
@@ -225,11 +232,11 @@ export function LooksPage() {
                 <img src={src} alt="" className="aspect-square w-full object-cover" />
               ) : (
                 <div className="flex aspect-square items-center justify-center bg-[#f4e4e6] px-6 text-center text-sm text-[#6e2c3a]">
-                  No photo. This design is still stored.
+                  Photo unavailable
                 </div>
               )}
               <div className="px-4 py-4">
-                <p className="text-sm font-semibold">{design.service ? design.service.name : 'No price linked'}</p>
+                <p className="text-sm font-semibold">{design.service ? design.service.name : 'Request a quote'}</p>
                 {design.service ? (
                   <p className="text-sm text-[#6d5b55]">
                     {money(design.service.price)} · {minutes(design.service.durationMinutes)}
@@ -297,34 +304,40 @@ export function LooksPage() {
                     }}
                   />
                 </label>
-                <ul className="mt-3 space-y-2">
-                  {design.photos.map((photo, index) => (
-                    <li key={photo.id} className="flex items-center justify-between gap-2 rounded-2xl bg-[#f3ebe4] px-3 py-2">
-                      <span className="text-sm">Photo {index + 1}</span>
-                      <span className="flex gap-2">
-                        <label className="min-h-11 cursor-pointer rounded-full px-2 py-2 text-sm font-semibold text-[#6e2c3a]">
-                          Replace
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            className="sr-only"
-                            onChange={(event) => {
-                              void onReplace(photo.id, event.target.files?.[0])
-                              event.target.value = ''
-                            }}
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          disabled={busy === photo.id}
-                          onClick={() => void onDelete(photo.id)}
-                          className="min-h-11 rounded-full px-2 text-sm font-semibold text-[#6e2c3a] disabled:opacity-60"
-                        >
-                          Remove
-                        </button>
-                      </span>
-                    </li>
-                  ))}
+                <p className="mt-3 text-sm text-[#6d5b55]">The cover is the photo clients see first. Remove it to use the next photo.</p>
+                <ul className="mt-3 grid grid-cols-2 gap-2">
+                  {design.photos.map((photo, index) => {
+                    const src = photo.thumbnailUrl || photo.url
+                    const cover = isCoverPhoto(design, photo)
+                    return (
+                      <li key={photo.id} className="overflow-hidden rounded-2xl bg-[#f3ebe4]">
+                        {src ? <img src={src} alt="" className="aspect-square w-full object-cover" /> : <div className="aspect-square bg-[#f4e4e6]" />}
+                        <div className="flex flex-col gap-1 px-2 py-2">
+                          <span className="text-xs font-semibold text-[#6e2c3a]">{cover ? 'Cover' : `Photo ${index + 1}`}</span>
+                          <label className="min-h-11 cursor-pointer rounded-full py-2 text-center text-sm font-semibold text-[#6e2c3a]">
+                            Replace
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="sr-only"
+                              onChange={(event) => {
+                                void onReplace(photo.id, event.target.files?.[0])
+                                event.target.value = ''
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={busy === photo.id}
+                            onClick={() => void onDelete(photo.id)}
+                            className="min-h-11 rounded-full text-sm font-semibold text-[#6e2c3a] disabled:opacity-60"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
             </li>

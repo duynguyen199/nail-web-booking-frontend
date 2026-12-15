@@ -39,6 +39,7 @@ export type DesignReport = {
   reporterUsername: string
   reason: string
   status: 'OPEN' | 'DISMISSED' | 'REMOVED'
+  designAvailable?: boolean
   createdAt: string
   resolvedAt: string | null
 }
@@ -46,9 +47,13 @@ export type DesignReport = {
 export type AuditEntry = {
   id: string
   actorId: string
+  actorUsername?: string
+  actorName?: string
   action: string
   targetType: string
   targetId: string | null
+  targetUsername?: string | null
+  targetName?: string | null
   metadata: Record<string, string | null> | null
   createdAt: string
 }

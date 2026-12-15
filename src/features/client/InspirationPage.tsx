@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { authErrorMessage } from '../auth/api'
 import { useConfirm } from '../confirmContext'
 import { deleteImage, imageMetadata, imageThumbnail, replaceImage, uploadInspiration } from './api'
-import { Alert, Notice, Panel, ProgressBar } from './ui'
+import { Alert, Panel, ProgressBar } from './ui'
 import { MAX_IMAGE_BYTES } from './types'
 
 const storageKey = 'nail-booking.inspirationIds'
@@ -30,6 +30,7 @@ export function InspirationPage() {
   const [loading, setLoading] = useState(true)
   const [ratio, setRatio] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -65,6 +66,7 @@ export function InspirationPage() {
   async function onFile(file: File | undefined) {
     if (!file) return
     setError(null)
+    setNotice(null)
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setError('Use a JPEG, PNG, or WebP photo.')
       return
@@ -83,6 +85,7 @@ export function InspirationPage() {
       const ids = [stored.id, ...readIds().filter((id) => id !== stored.id)]
       writeIds(ids)
       setPhotos((current) => [{ id: stored.id, src }, ...current])
+      setNotice('Photo saved. Only you can see it.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'That photo could not be stored. You can try the same file again.'))
     } finally {
@@ -95,6 +98,7 @@ export function InspirationPage() {
   async function onReplace(id: string, file: File | undefined) {
     if (!file) return
     setError(null)
+    setNotice(null)
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setError('Use a JPEG, PNG, or WebP photo.')
       return
@@ -115,6 +119,7 @@ export function InspirationPage() {
         if (previous) URL.revokeObjectURL(previous.src)
         return current.map((photo) => (photo.id === id ? { id, src } : photo))
       })
+      setNotice('Photo replaced.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'That photo could not be replaced. The previous one is still saved.'))
     } finally {
@@ -132,6 +137,7 @@ export function InspirationPage() {
     })
     if (!accepted) return
     setError(null)
+    setNotice(null)
     try {
       await deleteImage(id)
       writeIds(readIds().filter((item) => item !== id))
@@ -140,6 +146,7 @@ export function InspirationPage() {
         if (match) URL.revokeObjectURL(match.src)
         return current.filter((photo) => photo.id !== id)
       })
+      setNotice('Photo removed.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'That photo could not be removed.'))
     }
@@ -148,14 +155,12 @@ export function InspirationPage() {
   return (
     <Panel
       title="Inspiration"
-      lede="These photos are private. Another person, including a technician, cannot open them."
+      lede="These photos stay private. They are not part of a public studio."
     >
-      <Notice>
-        Photos uploaded on this phone come back after a refresh. A new device cannot see them yet, because the server does not return a list of inspiration photos.
-      </Notice>
       <div className="mt-4">
         <Alert message={error} />
       </div>
+      {notice ? <p className="mt-3 rounded-2xl bg-[#fffaf7] px-4 py-3 text-sm text-[#6e2c3a]">{notice}</p> : null}
       <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-[#6e2c3a] px-4 text-base font-semibold text-[#f6f0ea]">
         Upload a photo
         <input
@@ -171,7 +176,10 @@ export function InspirationPage() {
       <ProgressBar ratio={ratio} />
       {pendingSrc ? <img src={pendingSrc} alt="" className="mt-4 aspect-square w-full max-w-48 rounded-3xl object-cover" /> : null}
       {loading ? <p className="mt-4 text-[#6d5b55]">Loading photos…</p> : null}
-      <ul className="mt-4 grid grid-cols-2 gap-3">
+      {!loading && photos.length === 0 ? (
+        <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm leading-5 text-[#6d5b55]">You have not saved an inspiration photo yet.</p>
+      ) : null}
+      <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
         {photos.map((photo) => (
           <li key={photo.id} className="overflow-hidden rounded-3xl bg-[#fffaf7]">
             <img src={photo.src} alt="" className="aspect-square w-full object-cover" />

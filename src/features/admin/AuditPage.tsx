@@ -68,8 +68,11 @@ export function AuditPage() {
       {!loading && entries.length === 0 ? <p className="mt-4 text-sm text-[#6d5b55]">No log entries.</p> : null}
       <ul className="mt-4 space-y-3">
         {entries.map((entry) => {
-          const actor = names[entry.actorId]
-          const target = entry.targetType === 'User' && entry.targetId ? names[entry.targetId] : null
+          const actor = named(entry.actorName, entry.actorUsername) || names[entry.actorId]
+          const target =
+            entry.targetType === 'User' && entry.targetId
+              ? named(entry.targetName, entry.targetUsername) || names[entry.targetId]
+              : null
           const reason = auditReason(entry.metadata)
           return (
             <li key={entry.id} className="rounded-3xl bg-[#fffaf7] px-4 py-4">
@@ -94,6 +97,10 @@ export function AuditPage() {
       ) : null}
     </Panel>
   )
+}
+
+function named(name?: string | null, username?: string | null): string {
+  return name?.trim() || username?.trim() || ''
 }
 
 async function resolveNames(ids: string[]): Promise<Record<string, string>> {
