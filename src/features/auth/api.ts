@@ -1,0 +1,229 @@
+import { apiBaseUrl } from './config'
+import { readRefreshToken, writeRefreshToken } from './storage'
+import type { PublicUser, RegisterRequest, SessionResponse, UpdateMeRequest } from './types'
+
+export class AuthApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'AuthApiError'
+    this.status = status
+  }
+}
+
+export function authErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof AuthApiError) return error.message
+  return fallback
+}
+
+export type RestoreResult =
+  | { ok: true; user: PublicUser }
+  | { ok: false; reason: 'anonymous' | 'rejected' | 'offline'; message?: string }
+
+type RequestOptions = {
+  method: 'GET' | 'POST' | 'PATCH'
+  json?: unknown
+  token?: string | null
+}
+
+let accessToken: string | null = null
+let accessExpiresAt = 0
+let refreshToken = readRefreshToken()
+let refreshInFlight: Promise<PublicUser> | null = null
+let restoreInFlight: Promise<RestoreResult> | null = null
+let epoch = 0
+
+export function restoreSession(): Promise<RestoreResult> {
+  if (!restoreInFlight) {
+    restoreInFlight = runRestore().finally(() => {
+      restoreInFlight = null
+    })
+  }
+  return restoreInFlight
+}
+
+export function registerAccount(input: RegisterRequest): Promise<PublicUser> {
+  return request<PublicUser>('/auth/register', { method: 'POST', json: input })
+}
+
+export function signIn(username: string, password: string): Promise<PublicUser> {
+  return request<SessionResponse>('/auth/signin', {
+    method: 'POST',
+    json: { username, password },
+  }).then(applySession)
+}
+
+export function verifyEmail(token: string): Promise<PublicUser> {
+  return request<PublicUser>('/auth/verify-email', { method: 'POST', json: { token } })
+}
+
+export function resendVerification(email: string): Promise<void> {
+  return request<void>('/auth/resend-verification', { method: 'POST', json: { email } })
+}
+
+export function forgotPassword(email: string): Promise<void> {
+  return request<void>('/auth/forgot-password', { method: 'POST', json: { email } })
+}
+
+export function resetPassword(token: string, password: string): Promise<void> {
+  return request<void>('/auth/reset-password', {
+    method: 'POST',
+    json: { token, password },
+  }).then(() => {
+    clearSession()
+  })
+}
+
+export function updateProfile(patch: UpdateMeRequest): Promise<PublicUser> {
+  return authorized<PublicUser>('/auth/me', { method: 'PATCH', json: patch })
+}
+
+export async function logout(): Promise<void> {
+  const token = refreshToken
+  clearSession()
+  if (!token) return
+  try {
+    await request<void>('/auth/logout', { method: 'POST', json: { refreshToken: token } })
+  } catch {
+    // The browser session is already gone. A network failure can leave the server token until it expires.
+  }
+}
+
+export async function logoutAll(): Promise<void> {
+  await authorized<void>('/auth/logout-all', { method: 'POST' })
+  clearSession()
+}
+
+async function runRestore(): Promise<RestoreResult> {
+  if (!refreshToken) return { ok: false, reason: 'anonymous' }
+  try {
+    await refreshSession()
+    const user = await authorized<PublicUser>('/auth/me', { method: 'GET' })
+    return { ok: true, user }
+  } catch (error) {
+    if (error instanceof AuthApiError && (error.status === 401 || error.status === 403)) {
+      clearSession()
+      return { ok: false, reason: 'rejected', message: error.message }
+    }
+    const message =
+      error instanceof AuthApiError
+        ? error.message
+        : "We couldn't reach the server. Try again in a moment."
+    return { ok: false, reason: 'offline', message }
+  }
+}
+
+async function authorized<T>(path: string, options: RequestOptions): Promise<T> {
+  await ensureAccess()
+  try {
+    return await request<T>(path, { ...options, token: accessToken })
+  } catch (error) {
+    if (!(error instanceof AuthApiError) || error.status !== 401) throw error
+    await refreshSession()
+    return request<T>(path, { ...options, token: accessToken })
+  }
+}
+
+async function ensureAccess(): Promise<void> {
+  if (accessToken && accessExpiresAt - Date.now() > 60_000) return
+  await refreshSession()
+}
+
+function refreshSession(): Promise<PublicUser> {
+  if (!refreshInFlight) {
+    const started = epoch
+    refreshInFlight = performRefresh(started).finally(() => {
+      refreshInFlight = null
+    })
+  }
+  return refreshInFlight
+}
+
+async function performRefresh(started: number): Promise<PublicUser> {
+  const token = refreshToken
+  if (!token) throw new AuthApiError(401, 'Sign in again.')
+  const session = await request<SessionResponse>('/auth/refresh', {
+    method: 'POST',
+    json: { refreshToken: token },
+  })
+  if (started !== epoch) {
+    applySession(session)
+    const replacement = refreshToken
+    clearSession()
+    if (replacement) {
+      await request<void>('/auth/logout', {
+        method: 'POST',
+        json: { refreshToken: replacement },
+      }).catch(() => undefined)
+    }
+    throw new AuthApiError(401, 'Sign in again.')
+  }
+  return applySession(session)
+}
+
+function applySession(session: SessionResponse): PublicUser {
+  accessToken = session.accessToken
+  const expiresIn = Number.isFinite(session.expiresIn) ? session.expiresIn : 900
+  accessExpiresAt = Date.now() + expiresIn * 1000
+  refreshToken = session.refreshToken
+  writeRefreshToken(session.refreshToken)
+  return session.user
+}
+
+function clearSession(): void {
+  epoch += 1
+  accessToken = null
+  accessExpiresAt = 0
+  refreshToken = null
+  writeRefreshToken(null)
+}
+
+async function request<T>(path: string, options: RequestOptions): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${apiBaseUrl}${path}`, {
+      method: options.method,
+      headers: {
+        Accept: 'application/json',
+        ...(options.json !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      },
+      body: options.json !== undefined ? JSON.stringify(options.json) : undefined,
+      signal: AbortSignal.timeout(15000),
+    })
+  } catch {
+    throw new AuthApiError(0, "We couldn't reach the server. Try again in a moment.")
+  }
+
+  if (response.status === 204) return undefined as T
+
+  const text = await response.text()
+  const data = text ? parseJson(text) : null
+  if (!response.ok) {
+    throw new AuthApiError(response.status, messageFrom(data, response.status))
+  }
+  return data as T
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return null
+  }
+}
+
+function messageFrom(data: unknown, status: number): string {
+  if (data && typeof data === 'object' && 'message' in data) {
+    const message = (data as { message: unknown }).message
+    if (Array.isArray(message)) {
+      const text = message.filter((item) => typeof item === 'string' && item.trim()).join(' ')
+      if (text) return text
+    }
+    if (typeof message === 'string' && message.trim()) return message
+  }
+  if (status === 401) return 'Check username or password'
+  if (status === 403) return 'You do not have access to do that.'
+  return 'Something went wrong. Try again.'
+}
