@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "../../page/LoginPage/login.css"
 import BackgroundNail from "../../../../assets/background.jpg"
 import NailBookBackground from "../../../../assets/naill_background.jpg"
-type Props = {};
 
-const LoginForm = (props: Props) => {
+const LoginForm = () => {
   const [isOpened, setIsOpened] = useState(false);
 
   const openModal = () => {

@@ -1,8 +1,6 @@
-import React from "react";
 import "../RegisterPage/Register.css"
-type Props = {};
 
-const RegisterForm = (props: Props) => {
+const RegisterForm = () => {
   return (
     <div>
       {" "}
