@@ -1,7 +1,12 @@
 import { Route, Routes } from 'react-router-dom'
 import { useAuth } from './features/auth/context'
 import { paths } from './features/auth/config'
-import { AccountPage, RequireAuth } from './features/auth/pages/AccountPage'
+import { RequireAuth } from './features/auth/pages/AccountPage'
+import { AuditPage } from './features/admin/AuditPage'
+import { CatalogPage } from './features/admin/CatalogPage'
+import { PeoplePage } from './features/admin/PeoplePage'
+import { ReportsPage } from './features/admin/ReportsPage'
+import { AdminLayout } from './features/admin/ui'
 import { ClientLayout } from './features/client/ui'
 import { DesignsPage } from './features/client/DesignsPage'
 import { ExplorePage } from './features/client/ExplorePage'
@@ -68,13 +73,15 @@ function App() {
         path={paths.admin}
         element={
           <RequireAuth role="ADMIN">
-            <AccountPage
-              title="Administrator account"
-              lede="You are signed in as an administrator. Admin tools come after this step. You can review your account here."
-            />
+            <AdminLayout />
           </RequireAuth>
         }
-      />
+      >
+        <Route index element={<PeoplePage />} />
+        <Route path="catalog" element={<CatalogPage />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="audit" element={<AuditPage />} />
+      </Route>
       <Route path="*" element={<MissingPage />} />
     </Routes>
   )
