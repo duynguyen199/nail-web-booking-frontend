@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { errorMessage, isStudioNotFound, useStudio } from './api'
-import { formatDuration, formatPrice } from './format'
+import { formatDuration, formatPrice, pricedDesign } from './format'
 import { StudioShell } from './Shell'
 
 export default function BookingReviewPage() {
   const { slug = '', designId = '' } = useParams()
   const studioQuery = useStudio(slug)
-  const [serviceId, setServiceId] = useState<string | null>(null)
   const [trackedDesign, setTrackedDesign] = useState(designId)
   const [imageFailed, setImageFailed] = useState(false)
 
   if (trackedDesign !== designId) {
     setTrackedDesign(designId)
-    setServiceId(null)
     setImageFailed(false)
   }
 
@@ -49,9 +47,9 @@ export default function BookingReviewPage() {
     )
   }
 
-  const { profile, photos, services } = studioQuery.data
+  const { profile, photos } = studioQuery.data
   const design = photos.find((photo) => photo.id === designId)
-  const service = services.find((item) => item.id === serviceId) ?? services[0] ?? null
+  const priced = design ? pricedDesign(design) : null
 
   if (!design) {
     return (
@@ -86,59 +84,33 @@ export default function BookingReviewPage() {
           )}
         </div>
 
-        {services.length > 1 ? (
-          <fieldset className="mt-6">
-            <legend className="text-sm font-bold">Service</legend>
-            <div className="mt-3 flex flex-col gap-2">
-              {services.map((item) => {
-                const selected = item.id === service?.id
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setServiceId(item.id)}
-                    className={`rounded-2xl border px-4 py-3 text-left font-semibold ${
-                      selected
-                        ? 'border-[#9a3f45] bg-white text-[#2c211c]'
-                        : 'border-[#eadfd6] bg-white/60 text-[#6d564b]'
-                    }`}
-                  >
-                    {item.name}
-                  </button>
-                )
-              })}
-            </div>
-          </fieldset>
-        ) : null}
-
-        {service ? (
+        {priced ? (
           <dl className="mt-6 space-y-4 rounded-3xl bg-white p-5">
             <div>
               <dt className="text-sm font-bold text-[#8a6a5a]">Service</dt>
               <dd className="mt-1 text-lg font-bold" data-testid="review-service">
-                {service.name}
+                {priced.serviceName}
               </dd>
-              {service.description ? (
-                <dd className="mt-1 text-sm leading-relaxed text-[#6d564b]">{service.description}</dd>
+              {priced.description ? (
+                <dd className="mt-1 text-sm leading-relaxed text-[#6d564b]">{priced.description}</dd>
               ) : null}
             </div>
             <div>
               <dt className="text-sm font-bold text-[#8a6a5a]">Price</dt>
               <dd className="mt-1 text-lg font-bold" data-testid="review-price">
-                {formatPrice(service.price)}
+                {formatPrice(priced.price)}
               </dd>
             </div>
             <div>
               <dt className="text-sm font-bold text-[#8a6a5a]">Duration</dt>
               <dd className="mt-1 text-lg font-bold" data-testid="review-duration">
-                {formatDuration(service.durationMinutes)}
+                {formatDuration(priced.durationMinutes)}
               </dd>
             </div>
           </dl>
         ) : (
-          <p className="mt-6 text-[#6d564b]" role="status">
-            A price for this look is not listed yet.
+          <p className="mt-6 text-lg font-bold" role="status" data-testid="request-quote">
+            Request a quote
           </p>
         )}
       </div>
