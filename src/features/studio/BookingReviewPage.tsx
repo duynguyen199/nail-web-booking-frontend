@@ -68,6 +68,9 @@ export default function BookingReviewPage() {
         <p className="mt-6 text-sm font-bold tracking-wide text-[#8a6a5a]">Booking review</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">Selected design</h1>
         <p className="mt-2 text-[#6d564b]">{profile.user.username}</p>
+        {studioQuery.data.sample ? (
+          <p className="mt-2 text-sm font-semibold text-[#8a6a5a]">Sample designs</p>
+        ) : null}
 
         <div className="mt-5 overflow-hidden rounded-3xl bg-[#eadfd4]">
           {design.url && !imageFailed ? (
@@ -109,9 +112,11 @@ export default function BookingReviewPage() {
             </div>
           </dl>
         ) : (
-          <p className="mt-6 text-lg font-bold" role="status" data-testid="request-quote">
-            Request a quote
-          </p>
+          <div className="mt-6 rounded-3xl bg-white p-5">
+            <p className="text-lg font-bold" role="status" data-testid="request-quote">
+              Request a quote
+            </p>
+          </div>
         )}
       </div>
     </StudioShell>

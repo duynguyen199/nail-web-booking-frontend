@@ -68,6 +68,9 @@ export default function StudioPage() {
         <p className="text-sm font-bold tracking-wide text-[#8a6a5a]">Studio</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">{profile.user.username}</h1>
         {profile.bio ? <p className="mt-2 leading-relaxed text-[#6d564b]">{profile.bio}</p> : null}
+        {studioQuery.data.sample ? (
+          <p className="mt-2 text-sm font-semibold text-[#8a6a5a]">Sample designs</p>
+        ) : null}
       </header>
 
       <h2 className="mt-8 text-sm font-bold">Designs</h2>

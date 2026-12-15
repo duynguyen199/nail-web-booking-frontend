@@ -14,11 +14,13 @@ function finiteNumber(value: unknown): number | null {
 
 export function pricedDesign(photo: PortfolioImage): PricedDesign | null {
   const service = photo.service
-  if (!service) return null
+  if (!service || service.isActive === false) return null
   const serviceName = typeof service.name === 'string' ? service.name.trim() : ''
   const price = finiteNumber(service.price)
   const durationMinutes = finiteNumber(service.durationMinutes)
-  if (!serviceName || price === null || durationMinutes === null) return null
+  if (!serviceName || price === null || price < 0 || durationMinutes === null || durationMinutes <= 0) {
+    return null
+  }
   const description = typeof service.description === 'string' ? service.description.trim() : ''
   return {
     serviceName,

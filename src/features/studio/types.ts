@@ -25,10 +25,13 @@ export type TechListResponse = {
 
 export type LinkedService = {
   id?: string
+  serviceId?: string
+  techId?: string
   name?: string | null
   description?: string | null
   price?: number | null
   durationMinutes?: number | null
+  isActive?: boolean
 }
 
 export type PortfolioImage = {
@@ -43,4 +46,5 @@ export type PortfolioImage = {
 export type StudioData = {
   profile: TechProfile
   photos: PortfolioImage[]
+  sample?: boolean
 }
