@@ -55,7 +55,11 @@ export function isKnownAction(action: string): boolean {
   return Object.prototype.hasOwnProperty.call(actions, action)
 }
 
-export function isDesignMissing(report: { status: string; designUrl: string }, imageFailed = false): boolean {
+export function isDesignMissing(
+  report: { status: string; designUrl: string; designAvailable?: boolean },
+  imageFailed = false,
+): boolean {
+  if (report.designAvailable === false) return true
   if (report.status === 'REMOVED') return true
   if (!report.designUrl.trim()) return true
   return imageFailed

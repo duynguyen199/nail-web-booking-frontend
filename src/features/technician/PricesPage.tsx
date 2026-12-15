@@ -81,10 +81,8 @@ export function PricesPage() {
   return (
     <Panel title="Prices" lede="Set your own price and duration for a catalog service. These are not the catalog defaults.">
       <Alert message={error} />
-      <Notice>A price can be saved once. The API has no way to change or remove it afterward.</Notice>
-      {catalog.length === 0 ? (
-        <p className="mt-4 text-sm text-[#6d5b55]">No catalog services yet. A technician cannot create one.</p>
-      ) : null}
+      <Notice>A saved price stays with that service.</Notice>
+      {catalog.length === 0 ? <p className="mt-4 text-sm text-[#6d5b55]">No services are available to price yet.</p> : null}
       <ul className="mt-4 space-y-3">
         {catalog.map((service) => {
           const offering = offerings.find((item) => item.serviceId === service.id)

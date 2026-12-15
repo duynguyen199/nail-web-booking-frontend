@@ -102,7 +102,7 @@ export function ReportsPage() {
         </select>
       </label>
       <p className="mt-3 text-sm leading-5 text-[#6d5b55]">
-        There is no list of every photo. Only designs someone reported appear here.
+        These are the photos someone asked you to review.
       </p>
       {loading ? <p className="mt-4 text-[#6d5b55]">Loading reports…</p> : null}
       {!loading && reports.length === 0 ? <p className="mt-4 text-sm text-[#6d5b55]">No reports.</p> : null}

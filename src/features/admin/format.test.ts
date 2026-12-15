@@ -21,5 +21,6 @@ describe('admin labels', () => {
     expect(isDesignMissing({ status: 'OPEN', designUrl: '' })).toBe(true)
     expect(isDesignMissing({ status: 'OPEN', designUrl: 'https://cdn.example/a.jpg' }, true)).toBe(true)
     expect(isDesignMissing({ status: 'OPEN', designUrl: 'https://cdn.example/a.jpg' })).toBe(false)
+    expect(isDesignMissing({ status: 'REMOVED', designUrl: 'https://cdn.example/a.jpg', designAvailable: false })).toBe(true)
   })
 })
