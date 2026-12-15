@@ -22,7 +22,7 @@ export type RestoreResult =
   | { ok: false; reason: 'anonymous' | 'rejected' | 'offline'; message?: string }
 
 type RequestOptions = {
-  method: 'GET' | 'POST' | 'PATCH'
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   json?: unknown
   token?: string | null
 }
@@ -77,6 +77,79 @@ export function resetPassword(token: string, password: string): Promise<void> {
 
 export function updateProfile(patch: UpdateMeRequest): Promise<PublicUser> {
   return authorized<PublicUser>('/auth/me', { method: 'PATCH', json: patch })
+}
+
+export function authorizedJson<T>(
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  path: string,
+  json?: unknown,
+): Promise<T> {
+  return authorized<T>(path, { method, ...(json !== undefined ? { json } : {}) })
+}
+
+export async function authorizedBlob(path: string): Promise<Blob> {
+  await ensureAccess()
+  const load = async () => {
+    let response: Response
+    try {
+      response = await fetch(`${apiBaseUrl}${path}`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        signal: AbortSignal.timeout(15000),
+      })
+    } catch {
+      throw new AuthApiError(0, "We couldn't reach the server. Try again in a moment.")
+    }
+    if (!response.ok) {
+      const text = await response.text()
+      throw new AuthApiError(response.status, messageFrom(text ? parseJson(text) : null, response.status))
+    }
+    return response.blob()
+  }
+  try {
+    return await load()
+  } catch (error) {
+    if (!(error instanceof AuthApiError) || error.status !== 401) throw error
+    await refreshSession()
+    return load()
+  }
+}
+
+export function uploadWithProgress(
+  path: string,
+  file: File,
+  onProgress: (ratio: number) => void,
+): Promise<unknown> {
+  return ensureAccess().then(
+    () =>
+      new Promise((resolve, reject) => {
+        const send = (allowRetry: boolean) => {
+          const body = new FormData()
+          body.append('file', file)
+          const xhr = new XMLHttpRequest()
+          xhr.open('POST', `${apiBaseUrl}${path}`)
+          if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`)
+          xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable) onProgress(event.loaded / event.total)
+          }
+          xhr.onload = () => {
+            const data = xhr.responseText ? parseJson(xhr.responseText) : null
+            if (xhr.status === 401 && allowRetry) {
+              refreshSession().then(() => send(false)).catch(reject)
+              return
+            }
+            if (xhr.status < 200 || xhr.status >= 300) {
+              reject(new AuthApiError(xhr.status, messageFrom(data, xhr.status)))
+              return
+            }
+            onProgress(1)
+            resolve(data)
+          }
+          xhr.onerror = () => reject(new AuthApiError(0, "We couldn't reach the server. Try again in a moment."))
+          xhr.send(body)
+        }
+        send(true)
+      }),
+  )
 }
 
 export async function logout(): Promise<void> {

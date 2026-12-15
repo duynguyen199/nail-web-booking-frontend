@@ -2,6 +2,13 @@ import { Route, Routes } from 'react-router-dom'
 import { useAuth } from './features/auth/context'
 import { paths } from './features/auth/config'
 import { AccountPage, RequireAuth } from './features/auth/pages/AccountPage'
+import { ClientLayout } from './features/client/ui'
+import { DesignsPage } from './features/client/DesignsPage'
+import { ExplorePage } from './features/client/ExplorePage'
+import { InspirationPage } from './features/client/InspirationPage'
+import { ProfilePage } from './features/client/ProfilePage'
+import { SavedPage } from './features/client/SavedPage'
+import { VisitsPage } from './features/client/VisitsPage'
 import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
 import { HomePage } from './features/auth/pages/HomePage'
 import { RegisterPage } from './features/auth/pages/RegisterPage'
@@ -30,13 +37,17 @@ function App() {
         path={paths.client}
         element={
           <RequireAuth role="CLIENT">
-            <AccountPage
-              title="Client account"
-              lede="You are signed in as a client. Booking tools come after this step. You can review your account here."
-            />
+            <ClientLayout />
           </RequireAuth>
         }
-      />
+      >
+        <Route index element={<ExplorePage />} />
+        <Route path="technicians/:techUserId" element={<DesignsPage />} />
+        <Route path="saved" element={<SavedPage />} />
+        <Route path="inspiration" element={<InspirationPage />} />
+        <Route path="visits" element={<VisitsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
+      </Route>
       <Route
         path={paths.technician}
         element={
