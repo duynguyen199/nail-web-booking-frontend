@@ -123,13 +123,17 @@ export type StoredImage = {
 
 export type AppointmentVisit = {
   id: string
+  clientId?: string
+  techId: string
+  serviceId: string
+  portfolioImageId?: string | null
   startAt: string
   endAt: string
   status: string
   reason: string | null
-  serviceName?: string
-  price?: number
-  durationMinutes?: number
+  serviceName: string
+  price: number
+  durationMinutes: number
   currency?: string
   tech?: { username?: string; email?: string }
   service?: {

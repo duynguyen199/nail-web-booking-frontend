@@ -276,9 +276,9 @@ export function ExplorePage() {
                 <Link to={`/client/technicians/${item.technician.userId}`} className="mt-1 block text-sm text-[#6e2c3a]">
                   {item.technician.businessName || item.technician.username}
                 </Link>
-                {item.technician.username ? (
+                {item.technician.userId ? (
                   <Link
-                    to={`/studio/${item.technician.username}/book/${item.design.id}`}
+                    to={`/client/book?tech=${encodeURIComponent(item.technician.userId)}&design=${encodeURIComponent(item.design.id)}`}
                     className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea]"
                   >
                     Book this look

@@ -49,9 +49,14 @@ export function DesignsPage() {
 
   return (
     <Panel title="Designs" lede="Prices come from the service linked to each photo. Unpriced looks say request a quote.">
-      <Link to="/client" className="text-sm font-semibold text-[#6e2c3a] underline decoration-[#c48b93] underline-offset-4">
-        All studios
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link to="/client" className="text-sm font-semibold text-[#6e2c3a] underline decoration-[#c48b93] underline-offset-4">
+          All studios
+        </Link>
+        <Link to={`/client/book?tech=${encodeURIComponent(techUserId)}`} className="flex min-h-11 items-center rounded-full bg-[#6e2c3a] px-4 text-sm font-semibold text-[#f6f0ea]">
+          Book a service
+        </Link>
+      </div>
       <div className="mt-4">
         <Alert message={error} />
       </div>
@@ -82,6 +87,14 @@ export function DesignsPage() {
                   <p className="text-sm text-[#6d5b55]">
                     {money(service.price)} · {minutes(service.durationMinutes)}
                   </p>
+                ) : null}
+                {priced ? (
+                  <Link
+                    to={`/client/book?tech=${encodeURIComponent(techUserId)}&design=${encodeURIComponent(design.id)}`}
+                    className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea]"
+                  >
+                    Book this look
+                  </Link>
                 ) : null}
                 <button
                   type="button"

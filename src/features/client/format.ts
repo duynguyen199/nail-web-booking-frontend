@@ -36,6 +36,7 @@ export function statusLabel(status: string): string {
     COMPLETED: 'Completed',
     NO_SHOW: 'No show',
     CHECKED_IN: 'Checked in',
+    RESCHEDULED: 'Rescheduled',
   }
   return labels[status] ?? status
 }

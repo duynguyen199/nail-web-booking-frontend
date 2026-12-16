@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { authErrorMessage } from '../api'
 import { useAuth } from '../context'
-import { homePath, paths } from '../config'
+import { afterSignIn, paths } from '../config'
 import { hasErrors, validateSignIn, type SignInFields } from '../validation'
 import { AuthenticatorQr } from '../AuthenticatorQr'
 import { RecoveryCodes } from '../RecoveryCodes'
@@ -12,6 +12,8 @@ import { AuthCard, AuthShell, FormAlert, SubmitButton, TextField, TextLink } fro
 export function SignInPage() {
   const auth = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const from = (location.state as { from?: unknown } | null)?.from
   const [fields, setFields] = useState<SignInFields>({ username: '', password: '' })
   const [touched, setTouched] = useState<Partial<Record<keyof SignInFields, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
@@ -34,7 +36,7 @@ export function SignInPage() {
             codes={recoveryCodes}
             onAcknowledge={() => {
               setRecoveryCodes(null)
-              if (auth.user) navigate(homePath(auth.user.role), { replace: true })
+              if (auth.user) navigate(afterSignIn(auth.user.role, from), { replace: true })
             }}
           />
         </AuthCard>
@@ -42,7 +44,7 @@ export function SignInPage() {
     )
   }
 
-  if (auth.user) return <Navigate to={homePath(auth.user.role)} replace />
+  if (auth.user) return <Navigate to={afterSignIn(auth.user.role, from)} replace />
 
   const errors = validateSignIn(fields)
   const visible = (key: keyof SignInFields) => (submitted || touched[key] ? errors[key] : undefined)
@@ -72,7 +74,7 @@ export function SignInPage() {
         setCodeSubmitted(false)
         return
       }
-      navigate(homePath(outcome.session.user.role), { replace: true })
+      navigate(afterSignIn(outcome.session.user.role, from), { replace: true })
     } catch (error) {
       setFormError(authErrorMessage(error, 'Sign-in failed. Try again.'))
     } finally {
@@ -90,7 +92,7 @@ export function SignInPage() {
     try {
       if (challenge.purpose === 'verify') {
         const user = await auth.verifyMfa(challenge.mfaToken, code.trim())
-        navigate(homePath(user.role), { replace: true })
+        navigate(afterSignIn(user.role, from), { replace: true })
         return
       }
       const enrolled = await auth.enableMfa(challenge.mfaToken, code.trim())

@@ -33,7 +33,7 @@ export function CalendarPage() {
   }, [user])
 
   return (
-    <Panel title="Calendar" lede="The hours saved on your studio. Booking a time happens outside this page.">
+    <Panel title="Calendar" lede="These hours, including holidays and the cleaning buffer, are what clients see when they book.">
       <Alert message={error} />
       {loading ? <div className="h-40 animate-pulse rounded-3xl bg-[#f4e4e6]" /> : null}
       {zone ? <p className="text-sm text-[#6d5b55]">{zone}</p> : null}

@@ -21,3 +21,10 @@ export function homePath(role: UserRole): string {
   if (role === 'ADMIN') return paths.admin
   return paths.client
 }
+
+export function afterSignIn(role: UserRole, from: unknown): string {
+  if (role === 'CLIENT' && typeof from === 'string' && from.startsWith('/client/') && !from.startsWith('//')) {
+    return from
+  }
+  return homePath(role)
+}

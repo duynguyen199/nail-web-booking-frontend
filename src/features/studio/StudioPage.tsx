@@ -108,7 +108,7 @@ export default function StudioPage() {
               onClick={() => {
                 if (!selected) return
                 navigate(
-                  `/studio/${encodeURIComponent(slug)}/book/${encodeURIComponent(selected.id)}`,
+                  `/client/book?tech=${encodeURIComponent(profile.user.id)}&design=${encodeURIComponent(selected.id)}`,
                 )
               }}
               className="h-12 w-full rounded-full bg-[#9a3f45] text-base font-bold text-white disabled:bg-[#d7c7c0]"
