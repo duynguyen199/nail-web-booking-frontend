@@ -14,6 +14,7 @@ export function getClientProfile(): Promise<ClientProfile> {
 
 export function saveClientProfile(input: {
   fullName?: string
+  email?: string
   phoneNumber?: string
   nailPreferences?: NailPreferences
 }): Promise<ClientProfile> {
