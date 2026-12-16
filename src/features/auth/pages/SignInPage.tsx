@@ -4,6 +4,7 @@ import { authErrorMessage } from '../api'
 import { useAuth } from '../context'
 import { homePath, paths } from '../config'
 import { hasErrors, validateSignIn, type SignInFields } from '../validation'
+import { AuthenticatorQr } from '../AuthenticatorQr'
 import { AuthCard, AuthShell, FormAlert, SubmitButton, TextField, TextLink } from '../ui'
 
 export function SignInPage() {
@@ -14,6 +15,13 @@ export function SignInPage() {
   const [submitted, setSubmitted] = useState(false)
   const [pending, setPending] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [challenge, setChallenge] = useState<
+    | { purpose: 'verify'; mfaToken: string }
+    | { purpose: 'enable'; mfaToken: string; secret: string; otpauthUrl: string }
+    | null
+  >(null)
+  const [code, setCode] = useState('')
+  const [codeSubmitted, setCodeSubmitted] = useState(false)
 
   if (auth.user) return <Navigate to={homePath(auth.user.role)} replace />
 
@@ -27,13 +35,103 @@ export function SignInPage() {
     if (hasErrors(errors)) return
     setPending(true)
     try {
-      const user = await auth.signIn(fields.username.trim(), fields.password)
-      navigate(homePath(user.role), { replace: true })
+      const outcome = await auth.signIn(fields.username.trim(), fields.password)
+      if (outcome.type === 'challenge') {
+        setChallenge({ purpose: 'verify', mfaToken: outcome.mfaToken })
+        setCode('')
+        setCodeSubmitted(false)
+        return
+      }
+      if (outcome.type === 'setup') {
+        setChallenge({
+          purpose: 'enable',
+          mfaToken: outcome.mfaToken,
+          secret: outcome.secret,
+          otpauthUrl: outcome.otpauthUrl,
+        })
+        setCode('')
+        setCodeSubmitted(false)
+        return
+      }
+      navigate(homePath(outcome.session.user.role), { replace: true })
     } catch (error) {
       setFormError(authErrorMessage(error, 'Sign-in failed. Try again.'))
     } finally {
       setPending(false)
     }
+  }
+
+  async function onCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!challenge) return
+    setCodeSubmitted(true)
+    setFormError(null)
+    if (!/^\d{6}$/.test(code)) return
+    setPending(true)
+    try {
+      const user =
+        challenge.purpose === 'verify'
+          ? await auth.verifyMfa(challenge.mfaToken, code)
+          : await auth.enableMfa(challenge.mfaToken, code)
+      navigate(homePath(user.role), { replace: true })
+    } catch (error) {
+      setFormError(authErrorMessage(error, 'That code did not sign you in.'))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (challenge) {
+    return (
+      <AuthShell>
+        <AuthCard
+          title={challenge.purpose === 'enable' ? 'Set up your authenticator' : 'Enter your authenticator code'}
+          lede={
+            challenge.purpose === 'enable'
+              ? 'Add this account to your authenticator app, then enter the 6-digit code.'
+              : 'Enter the 6-digit code from your authenticator app.'
+          }
+        >
+          <form onSubmit={onCode} noValidate>
+            <FormAlert message={formError} />
+            {challenge.purpose === 'enable' ? (
+              <div className="mb-4">
+                <AuthenticatorQr url={challenge.otpauthUrl} />
+                <p className="mt-3 text-sm leading-5 text-[#6d5b55]">If you cannot scan the image, enter this key instead.</p>
+                <p className="mt-2 break-all rounded-2xl bg-[#f3ebe4] px-3 py-3 font-mono text-sm">{challenge.secret}</p>
+              </div>
+            ) : null}
+            <label className="block text-sm font-semibold" htmlFor="mfa-signin-code">
+              6-digit code
+              <input
+                id="mfa-signin-code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4 tracking-[0.3em]"
+              />
+            </label>
+            {codeSubmitted && !/^\d{6}$/.test(code) ? <p className="mt-1 text-sm text-[#6e2c3a]">Enter the 6-digit code.</p> : null}
+            <SubmitButton pending={pending} label="Continue" pendingLabel="Checking…" />
+          </form>
+          <p className="mt-4 text-sm leading-6 text-[#6d5b55]">
+            <button
+              type="button"
+              className="font-semibold text-[#6e2c3a] underline"
+              onClick={() => {
+                setChallenge(null)
+                setCode('')
+                setCodeSubmitted(false)
+                setFormError(null)
+              }}
+            >
+              Start over
+            </button>
+          </p>
+        </AuthCard>
+      </AuthShell>
+    )
   }
 
   return (

@@ -16,6 +16,7 @@ export type PublicUser = {
   accountStatus: AccountStatus
   technicianStatus: TechnicianStatus | null
   emailVerified: boolean
+  mfaEnabled?: boolean
   createdAt: string
 }
 

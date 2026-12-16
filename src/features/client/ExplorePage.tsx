@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom'
 import { authErrorMessage } from '../auth/api'
 import { addFavorite, getClientProfile, listDesigns, listTechnicians, removeFavorite } from './api'
 import { minutes, money } from './format'
-import { designVisible, type GalleryItem, type PriceBand } from './gallery'
+import { designVisible, type GalleryFilters, type GalleryItem, type PriceBand } from './gallery'
 import { Alert, Panel, PrimaryButton } from './ui'
 import type { PublicTechnician } from './types'
 
-const emptyFilters = { query: '', location: '', price: '' as PriceBand, style: '' }
+const emptyFilters = { query: '', location: '', price: '' as PriceBand, style: '', duration: '' as const }
 
 export function ExplorePage() {
   const [techs, setTechs] = useState<PublicTechnician[]>([])
@@ -15,7 +15,7 @@ export function ExplorePage() {
   const [saved, setSaved] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [filters, setFilters] = useState(emptyFilters)
+  const [filters, setFilters] = useState<GalleryFilters>(emptyFilters)
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -97,7 +97,7 @@ export function ExplorePage() {
           className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4"
         />
       </label>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <FilterSelect
           id="explore-location"
           label="Location"
@@ -127,14 +127,26 @@ export function ExplorePage() {
           options={styles}
           anyLabel="Any style"
         />
+        <FilterSelect
+          id="explore-duration"
+          label="Duration"
+          value={filters.duration}
+          onChange={(duration) => setFilters((current) => ({ ...current, duration: duration as '' | 'under-45' | '45-90' | 'over-90' }))}
+          options={[
+            ['under-45', 'Under 45 min'],
+            ['45-90', '45 to 90 min'],
+            ['over-90', 'Over 90 min'],
+          ]}
+          anyLabel="Any duration"
+        />
       </div>
-      {loading && items.length === 0 ? <p className="mt-4 text-[#6d5b55]">Loading looks…</p> : null}
+      {loading && items.length === 0 ? <div className="mt-4 h-48 animate-pulse rounded-3xl bg-[#f4e4e6]" /> : null}
       {!loading && visible.length === 0 && !error ? (
         <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm leading-5 text-[#6d5b55]">
           {items.length === 0 ? 'No published looks yet.' : 'No looks match that search.'}
         </p>
       ) : null}
-      <ul className="mt-4 grid grid-cols-2 gap-3">
+      <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         {visible.map((item) => {
           const photo = item.design.photos.find((entry) => entry.thumbnailUrl || entry.url)
           const src = photo?.thumbnailUrl || photo?.url || item.design.url
@@ -158,6 +170,12 @@ export function ExplorePage() {
                 ) : null}
                 <Link to={`/client/technicians/${item.technician.userId}`} className="mt-1 block text-sm text-[#6e2c3a]">
                   {item.technician.businessName || item.technician.username}
+                </Link>
+                <Link
+                  to={`/studio/${item.technician.username}/book/${item.design.id}`}
+                  className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea]"
+                >
+                  Book this look
                 </Link>
                 <button
                   type="button"

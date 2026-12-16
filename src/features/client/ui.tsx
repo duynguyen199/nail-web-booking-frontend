@@ -7,9 +7,9 @@ const font = { fontFamily: 'Nunito, ui-sans-serif, system-ui, sans-serif' }
 const links = [
   { to: '/client', label: 'Explore', end: true },
   { to: '/client/saved', label: 'Saved', end: false },
-  { to: '/client/inspiration', label: 'Photos', end: false },
-  { to: '/client/visits', label: 'Visits', end: false },
-  { to: '/client/profile', label: 'You', end: false },
+  { to: '/client/inspiration', label: 'Inspiration', end: false },
+  { to: '/client/appointments', label: 'Appointments', end: false },
+  { to: '/client/profile', label: 'Profile', end: false },
 ]
 
 export function ClientLayout() {

@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './features/auth/context'
 import { paths } from './features/auth/config'
 import { RequireAuth } from './features/auth/pages/AccountPage'
@@ -6,6 +6,7 @@ import { AuditPage } from './features/admin/AuditPage'
 import { CatalogPage } from './features/admin/CatalogPage'
 import { PeoplePage } from './features/admin/PeoplePage'
 import { ReportsPage } from './features/admin/ReportsPage'
+import { SecurityPage } from './features/admin/SecurityPage'
 import { AdminLayout } from './features/admin/ui'
 import { ClientLayout } from './features/client/ui'
 import { DesignsPage } from './features/client/DesignsPage'
@@ -14,7 +15,10 @@ import { InspirationPage } from './features/client/InspirationPage'
 import { ProfilePage } from './features/client/ProfilePage'
 import { SavedPage } from './features/client/SavedPage'
 import { VisitsPage } from './features/client/VisitsPage'
+import { TechnicianAccountPage } from './features/technician/AccountPage'
+import { CalendarPage } from './features/technician/CalendarPage'
 import { LooksPage } from './features/technician/LooksPage'
+import { OverviewPage } from './features/technician/OverviewPage'
 import { PricesPage } from './features/technician/PricesPage'
 import { StudioPage as TechnicianStudioPage } from './features/technician/StudioPage'
 import { TechnicianLayout } from './features/technician/ui'
@@ -54,7 +58,8 @@ function App() {
         <Route path="technicians/:techUserId" element={<DesignsPage />} />
         <Route path="saved" element={<SavedPage />} />
         <Route path="inspiration" element={<InspirationPage />} />
-        <Route path="visits" element={<VisitsPage />} />
+        <Route path="appointments" element={<VisitsPage />} />
+        <Route path="visits" element={<Navigate to="/client/appointments" replace />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>
       <Route
@@ -65,9 +70,14 @@ function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<TechnicianStudioPage />} />
-        <Route path="looks" element={<LooksPage />} />
-        <Route path="prices" element={<PricesPage />} />
+        <Route index element={<OverviewPage />} />
+        <Route path="studio" element={<TechnicianStudioPage />} />
+        <Route path="portfolio" element={<LooksPage />} />
+        <Route path="looks" element={<Navigate to="/technician/portfolio" replace />} />
+        <Route path="services" element={<PricesPage />} />
+        <Route path="prices" element={<Navigate to="/technician/services" replace />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="profile" element={<TechnicianAccountPage />} />
       </Route>
       <Route
         path={paths.admin}
@@ -81,6 +91,7 @@ function App() {
         <Route path="catalog" element={<CatalogPage />} />
         <Route path="reports" element={<ReportsPage />} />
         <Route path="audit" element={<AuditPage />} />
+        <Route path="security" element={<SecurityPage />} />
       </Route>
       <Route path="*" element={<MissingPage />} />
     </Routes>

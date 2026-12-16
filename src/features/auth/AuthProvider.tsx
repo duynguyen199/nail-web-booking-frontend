@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
+  beginMfaSetup,
+  disableMfa,
+  enableMfa,
   forgotPassword,
   logout,
   logoutAll,
@@ -10,6 +13,7 @@ import {
   signIn,
   updateProfile,
   verifyEmail,
+  verifyMfa,
 } from './api'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './context'
 import type { PublicUser } from './types'
@@ -68,11 +72,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       retrySession: applyRestore,
       register: (input) => registerAccount(input),
       signIn: async (username, password) => {
-        const next = await signIn(username, password)
+        const outcome = await signIn(username, password)
+        setNotice(null)
+        if (outcome.type === 'session') {
+          setUser(outcome.session.user)
+          setStatus('authenticated')
+        }
+        return outcome
+      },
+      verifyMfa: async (mfaToken, code) => {
+        const next = await verifyMfa(mfaToken, code)
         setNotice(null)
         setUser(next)
         setStatus('authenticated')
         return next
+      },
+      enableMfa: async (mfaToken, code) => {
+        const next = await enableMfa(mfaToken, code)
+        setNotice(null)
+        setUser(next)
+        setStatus('authenticated')
+        return next
+      },
+      beginMfaSetup,
+      disableMfa: async (password, code) => {
+        await disableMfa(password, code)
+        setUser(null)
+        setStatus('anonymous')
+        setNotice('Your authenticator is off. Sign in again.')
       },
       verifyEmail,
       resendVerification,

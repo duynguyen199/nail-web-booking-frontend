@@ -94,6 +94,10 @@ export type AppointmentVisit = {
   endAt: string
   status: string
   reason: string | null
+  serviceName?: string
+  price?: number
+  durationMinutes?: number
+  currency?: string
   tech?: { username?: string; email?: string }
   service?: {
     name?: string

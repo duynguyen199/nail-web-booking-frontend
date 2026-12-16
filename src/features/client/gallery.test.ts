@@ -48,15 +48,16 @@ function item(price: number | null, tech: PublicTechnician = technician): Galler
 
 describe('designVisible', () => {
   it('matches a technician, location, style, and price from the published design', () => {
-    expect(designVisible(item(85), { query: 'rosa', location: 'Queens', price: '50-100', style: 'gel' })).toBe(true)
-    expect(designVisible(item(85), { query: 'brooklyn', location: '', price: '', style: '' })).toBe(false)
-    expect(designVisible(item(40), { query: '', location: '', price: 'under-50', style: '' })).toBe(true)
-    expect(designVisible(item(null), { query: '', location: '', price: 'quote', style: '' })).toBe(true)
-    expect(designVisible(item(85), { query: '', location: '', price: 'quote', style: '' })).toBe(false)
+    expect(designVisible(item(85), { query: 'rosa', location: 'Queens', price: '50-100', style: 'gel', duration: '45-90' })).toBe(true)
+    expect(designVisible(item(85), { query: 'brooklyn', location: '', price: '', style: '', duration: '' })).toBe(false)
+    expect(designVisible(item(40), { query: '', location: '', price: 'under-50', style: '', duration: '' })).toBe(true)
+    expect(designVisible(item(null), { query: '', location: '', price: 'quote', style: '', duration: '' })).toBe(true)
+    expect(designVisible(item(85), { query: '', location: '', price: 'quote', style: '', duration: '' })).toBe(false)
+    expect(designVisible(item(85), { query: '', location: '', price: '', style: '', duration: 'under-45' })).toBe(false)
   })
 
   it('keeps an unpriced design out of a price band', () => {
-    expect(designVisible(item(null), { query: '', location: '', price: 'over-100', style: 'bridal' })).toBe(false)
+    expect(designVisible(item(null), { query: '', location: '', price: 'over-100', style: 'bridal', duration: '' })).toBe(false)
   })
 })
 
