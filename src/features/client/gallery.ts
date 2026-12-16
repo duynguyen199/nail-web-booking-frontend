@@ -7,6 +7,7 @@ export type GalleryFilters = {
   location: string
   price: PriceBand
   style: string
+  duration: '' | 'under-45' | '45-90' | 'over-90'
 }
 
 export type GalleryItem = {
@@ -25,6 +26,10 @@ export function designVisible(item: GalleryItem, filters: GalleryFilters): boole
   if (filters.price === 'under-50' && (price === null || price >= 50)) return false
   if (filters.price === '50-100' && (price === null || price < 50 || price > 100)) return false
   if (filters.price === 'over-100' && (price === null || price <= 100)) return false
+  const duration = design.service && Number.isFinite(design.service.durationMinutes) ? design.service.durationMinutes : null
+  if (filters.duration === 'under-45' && (duration === null || duration >= 45)) return false
+  if (filters.duration === '45-90' && (duration === null || duration < 45 || duration > 90)) return false
+  if (filters.duration === 'over-90' && (duration === null || duration <= 90)) return false
   const query = filters.query.trim().toLowerCase()
   if (!query) return true
   const haystack = [

@@ -1,5 +1,6 @@
 import { apiBaseUrl } from './config'
 import { readRefreshToken, writeRefreshToken } from './storage'
+import { readMfaSetup, readSignInOutcome, type SignInOutcome } from './signin'
 import type { PublicUser, RegisterRequest, SessionResponse, UpdateMeRequest } from './types'
 
 export class AuthApiError extends Error {
@@ -47,11 +48,48 @@ export function registerAccount(input: RegisterRequest): Promise<PublicUser> {
   return request<PublicUser>('/auth/register', { method: 'POST', json: input })
 }
 
-export function signIn(username: string, password: string): Promise<PublicUser> {
-  return request<SessionResponse>('/auth/signin', {
+export async function signIn(username: string, password: string): Promise<SignInOutcome> {
+  const body = await request<unknown>('/auth/signin', {
     method: 'POST',
     json: { username, password },
-  }).then(applySession)
+  })
+  const outcome = asOutcome(body)
+  if (outcome.type === 'session') applySession(outcome.session)
+  return outcome
+}
+
+export async function verifyMfa(mfaToken: string, code: string): Promise<PublicUser> {
+  const body = await request<unknown>('/auth/mfa/verify', {
+    method: 'POST',
+    json: { mfaToken, code },
+  })
+  const outcome = asOutcome(body)
+  if (outcome.type !== 'session') throw new AuthApiError(401, 'That code did not sign you in.')
+  return applySession(outcome.session)
+}
+
+export async function enableMfa(mfaToken: string, code: string): Promise<PublicUser> {
+  const body = await request<unknown>('/auth/mfa/enable', {
+    method: 'POST',
+    json: { mfaToken, code },
+  })
+  const outcome = asOutcome(body)
+  if (outcome.type !== 'session') throw new AuthApiError(401, 'That code did not turn on your authenticator.')
+  return applySession(outcome.session)
+}
+
+export async function beginMfaSetup(): Promise<{ mfaToken: string; secret: string; otpauthUrl: string }> {
+  const body = await authorized<unknown>('/auth/mfa/setup', { method: 'POST' })
+  try {
+    return readMfaSetup(body)
+  } catch (error) {
+    throw new AuthApiError(502, error instanceof Error ? error.message : 'The authenticator setup could not be started.')
+  }
+}
+
+export async function disableMfa(password: string, code: string): Promise<void> {
+  await authorized<unknown>('/auth/mfa/disable', { method: 'POST', json: { password, code } })
+  clearSession()
 }
 
 export function verifyEmail(token: string): Promise<PublicUser> {
@@ -279,6 +317,25 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
   return data as T
 }
 
+function asOutcome(body: unknown): SignInOutcome {
+  try {
+    return readSignInOutcome(body)
+  } catch (error) {
+    throw new AuthApiError(502, error instanceof Error ? error.message : 'Sign-in failed. Try again.')
+  }
+}
+
+function friendlyMessage(message: string): string {
+  if (message === 'Account is not active') return 'This account is paused. Contact the studio if you need it reopened.'
+  if (message === 'Email is not verified') return 'Verify your email before signing in.'
+  if (message === 'Invalid authenticator code') return 'That code was not accepted. Check the 6 digits and try again.'
+  if (message === 'Invalid authenticator token' || message === 'Invalid authenticator setup') {
+    return 'That sign-in step expired. Start again.'
+  }
+  if (message === 'Administrators must keep MFA enabled') return 'An administrator authenticator stays on.'
+  return message
+}
+
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text) as unknown
@@ -294,7 +351,7 @@ function messageFrom(data: unknown, status: number): string {
       const text = message.filter((item) => typeof item === 'string' && item.trim()).join(' ')
       if (text) return text
     }
-    if (typeof message === 'string' && message.trim()) return message
+    if (typeof message === 'string' && message.trim()) return friendlyMessage(message.trim())
   }
   if (status === 401) return 'Check username or password'
   if (status === 403) return 'You do not have access to do that.'

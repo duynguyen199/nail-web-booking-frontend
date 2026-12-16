@@ -24,6 +24,32 @@ export function approvalCopy(status: TechnicianStatus | null): { title: string; 
   }
 }
 
+export function hourSummary(value: unknown): Array<{ day: string; label: string }> {
+  const source = value && typeof value === 'object' && !Array.isArray(value) && 'week' in value ? (value as { week?: unknown }).week : value
+  return WEEKDAYS.map((day) => ({
+    day: day[0].toUpperCase() + day.slice(1),
+    label: hourLabel(source, day),
+  }))
+}
+
+function hourLabel(source: unknown, day: Weekday): string {
+  if (!source || typeof source !== 'object' || Array.isArray(source)) return 'Not set'
+  const slots = (source as Record<string, unknown>)[day]
+  if (!Array.isArray(slots) || slots.length === 0) return 'Closed'
+  const labels = slots
+    .map((slot) => {
+      if (typeof slot === 'string' && slot.trim()) return slot
+      if (slot && typeof slot === 'object' && 'start' in slot && 'end' in slot) {
+        const start = (slot as { start?: unknown }).start
+        const end = (slot as { end?: unknown }).end
+        if (typeof start === 'string' && typeof end === 'string') return `${start}–${end}`
+      }
+      return ''
+    })
+    .filter(Boolean)
+  return labels.length > 0 ? labels.join(', ') : 'Closed'
+}
+
 export function readHours(value: unknown): Record<Weekday, string> {
   const hours = emptyHours()
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return hours

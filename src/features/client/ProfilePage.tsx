@@ -4,6 +4,9 @@ import { useAuth } from '../auth/context'
 import { useConfirm } from '../confirmContext'
 import { imageIdFromUrl } from '../uploads'
 import { deleteImage, getClientProfile, saveClientProfile, uploadAvatar } from './api'
+import { AuthenticatorPanel } from '../auth/AuthenticatorPanel'
+import { NailPreferenceFields } from '../preferences/NailPreferenceFields'
+import { persistedNailPreferences } from '../preferences/model'
 import { Alert, Notice, Panel, PrimaryButton, ProgressBar } from './ui'
 import { MAX_IMAGE_BYTES, SUGGESTED_COLORS, SUGGESTED_LENGTHS, SUGGESTED_SHAPES, type NailPreferences } from './types'
 
@@ -148,12 +151,16 @@ export function ProfilePage() {
       const profile = await saveClientProfile({
         fullName: name,
         phoneNumber: phoneNumber.trim(),
-        nailPreferences: {
+        nailPreferences: persistedNailPreferences({
           shapes: preferences.shapes,
           lengths: preferences.lengths,
           colors: preferences.colors,
           notes: notes || null,
-        },
+          budget: null,
+          occasion: null,
+          style: null,
+          finish: null,
+        }),
       })
       setPreferences(profile.nailPreferences)
       setFullName(profile.fullName ?? '')
@@ -168,14 +175,14 @@ export function ProfilePage() {
 
   if (loading) {
     return (
-      <Panel title="You">
+      <Panel title="Profile">
         <p className="text-[#6d5b55]">Loading your profile…</p>
       </Panel>
     )
   }
 
   return (
-    <Panel title="You" lede="Your name, phone, photo, and nail preferences are stored on your account.">
+    <Panel title="Profile" lede="Your name, phone, photo, and nail preferences are stored on your account.">
       <Alert message={error} />
       {saved ? (
         <div className="mb-3">
@@ -209,7 +216,10 @@ export function ProfilePage() {
         ) : null}
       </div>
       <ProgressBar ratio={uploadRatio} />
-      <p className="mt-2 text-sm text-[#6d5b55]">JPEG, PNG, or WebP up to 5 MB. {email}</p>
+      <p className="mt-2 text-sm text-[#6d5b55]">JPEG, PNG, or WebP up to 5 MB.</p>
+      <p className="mt-2 text-sm">
+        <span className="font-semibold">Email</span> {email}
+      </p>
       <form onSubmit={onSubmit} className="mt-4" noValidate>
         <Alert message={fieldError} />
         <label className="mt-4 block text-sm font-semibold" htmlFor="fullName">
@@ -231,9 +241,9 @@ export function ProfilePage() {
           onChange={(event) => setPhoneNumber(event.target.value)}
           className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4"
         />
-        <ChoiceGroup title="Shapes" options={SUGGESTED_SHAPES} selected={preferences.shapes} onToggle={(value) => toggle('shapes', value)} />
-        <ChoiceGroup title="Lengths" options={SUGGESTED_LENGTHS} selected={preferences.lengths} onToggle={(value) => toggle('lengths', value)} />
-        <ChoiceGroup title="Colors" options={SUGGESTED_COLORS} selected={preferences.colors} onToggle={(value) => toggle('colors', value)} />
+        <NailPreferenceFields title="Shapes" options={SUGGESTED_SHAPES} selected={preferences.shapes} onToggle={(value) => toggle('shapes', value)} />
+        <NailPreferenceFields title="Lengths" options={SUGGESTED_LENGTHS} selected={preferences.lengths} onToggle={(value) => toggle('lengths', value)} />
+        <NailPreferenceFields title="Colors" options={SUGGESTED_COLORS} selected={preferences.colors} onToggle={(value) => toggle('colors', value)} />
         <div className="mt-3 flex gap-2">
           <input
             value={custom}
@@ -276,43 +286,7 @@ export function ProfilePage() {
       >
         Sign out everywhere
       </button>
+      <AuthenticatorPanel />
     </Panel>
-  )
-}
-
-function ChoiceGroup({
-  title,
-  options,
-  selected,
-  onToggle,
-}: {
-  title: string
-  options: string[]
-  selected: string[]
-  onToggle: (value: string) => void
-}) {
-  const extras = selected.filter((item) => !options.includes(item))
-  return (
-    <fieldset className="mt-4">
-      <legend className="text-sm font-semibold">{title}</legend>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {[...options, ...extras].map((option) => {
-          const on = selected.includes(option)
-          return (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={on}
-              onClick={() => onToggle(option)}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold ${
-                on ? 'bg-[#6e2c3a] text-[#f6f0ea]' : 'border border-[#e4d3cc] bg-white text-[#2c211c]'
-              }`}
-            >
-              {option}
-            </button>
-          )
-        })}
-      </div>
-    </fieldset>
   )
 }

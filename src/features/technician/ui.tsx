@@ -5,9 +5,12 @@ import { useAuth } from '../auth/context'
 const font = { fontFamily: 'Nunito, ui-sans-serif, system-ui, sans-serif' }
 
 const links = [
-  { to: '/technician', label: 'Studio', end: true },
-  { to: '/technician/looks', label: 'Looks', end: false },
-  { to: '/technician/prices', label: 'Prices', end: false },
+  { to: '/technician', label: 'Overview', end: true },
+  { to: '/technician/studio', label: 'Studio', end: false },
+  { to: '/technician/portfolio', label: 'Portfolio', end: false },
+  { to: '/technician/services', label: 'Services', end: false },
+  { to: '/technician/calendar', label: 'Calendar', end: false },
+  { to: '/technician/profile', label: 'Profile', end: false },
 ]
 
 export function TechnicianLayout() {
@@ -30,14 +33,14 @@ export function TechnicianLayout() {
         <Outlet />
       </main>
       <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
-        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-3">
+        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-6">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `flex min-h-14 items-center justify-center px-1 text-center text-xs font-semibold sm:text-sm ${
+                `flex min-h-14 items-center justify-center px-0.5 text-center text-[11px] font-semibold leading-tight sm:text-sm ${
                   isActive ? 'text-[#6e2c3a]' : 'text-[#6d5b55]'
                 }`
               }

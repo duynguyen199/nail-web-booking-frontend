@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { SignInOutcome } from './signin'
 import type { PublicRole, PublicUser, UpdateMeRequest } from './types'
 
 export type AuthStatus = 'loading' | 'anonymous' | 'authenticated' | 'offline'
@@ -16,7 +17,11 @@ export type AuthContextValue = {
     phoneNumber: string
     role: PublicRole
   }) => Promise<PublicUser>
-  signIn: (username: string, password: string) => Promise<PublicUser>
+  signIn: (username: string, password: string) => Promise<SignInOutcome>
+  verifyMfa: (mfaToken: string, code: string) => Promise<PublicUser>
+  enableMfa: (mfaToken: string, code: string) => Promise<PublicUser>
+  beginMfaSetup: () => Promise<{ mfaToken: string; secret: string; otpauthUrl: string }>
+  disableMfa: (password: string, code: string) => Promise<void>
   verifyEmail: (token: string) => Promise<PublicUser>
   resendVerification: (email: string) => Promise<void>
   forgotPassword: (email: string) => Promise<void>

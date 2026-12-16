@@ -30,11 +30,11 @@ export function VisitsPage() {
 
   return (
     <Panel
-      title="Visits"
-      lede="Appointments already on your account. Choosing a new time is not part of this page."
+      title="Appointments"
+      lede="Appointments already on your account."
     >
       <Alert message={error} />
-      {loading ? <p className="text-[#6d5b55]">Loading visits…</p> : null}
+      {loading ? <div className="h-24 animate-pulse rounded-3xl bg-[#f4e4e6]" /> : null}
       {!loading && visits.length === 0 && !error ? (
         <p className="rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm leading-5 text-[#6d5b55]">
           You do not have any appointments yet.
@@ -42,12 +42,12 @@ export function VisitsPage() {
       ) : null}
       <ul className="mt-4 grid grid-cols-1 gap-3">
         {visits.map((visit) => {
-          const price = visit.service?.price
-          const duration = visit.service?.durationMinutes
+          const price = typeof visit.price === 'number' ? visit.price : visit.service?.price
+          const duration = typeof visit.durationMinutes === 'number' ? visit.durationMinutes : visit.service?.durationMinutes
           return (
-            <li key={visit.id} className="rounded-3xl bg-[#fffaf7] px-4 py-4">
+            <li key={visit.id} className="rounded-3xl bg-[#fffaf7] px-4 py-4 shadow-sm">
               <p className="text-sm font-semibold text-[#6e2c3a]">{statusLabel(visit.status)}</p>
-              <h2 className="mt-1 text-lg font-bold">{visit.service?.name || 'Appointment'}</h2>
+              <h2 className="mt-1 text-lg font-bold">{visit.serviceName || visit.service?.name || 'Appointment'}</h2>
               <p className="text-sm text-[#6d5b55]">{visit.tech?.username ? `With ${visit.tech.username}` : 'Technician'}</p>
               <p className="mt-2 text-sm">{visitWhen(visit.startAt)} ET</p>
               <p className="text-sm text-[#6d5b55]">Until {visitWhen(visit.endAt)} ET</p>

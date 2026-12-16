@@ -9,6 +9,7 @@ const links = [
   { to: '/admin/catalog', label: 'Catalog', end: false },
   { to: '/admin/reports', label: 'Reports', end: false },
   { to: '/admin/audit', label: 'Log', end: false },
+  { to: '/admin/security', label: 'Security', end: false },
 ]
 
 export function AdminLayout() {
@@ -31,7 +32,7 @@ export function AdminLayout() {
         <Outlet />
       </main>
       <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
-        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-4">
+        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-5">
           {links.map((link) => (
             <NavLink
               key={link.to}

@@ -1,25 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { authErrorMessage } from '../auth/api'
 import { useConfirm } from '../confirmContext'
-import { deleteImage, imageMetadata, imageThumbnail, replaceImage, uploadInspiration } from './api'
+import { deleteImage, imageThumbnail, replaceImage, uploadInspiration } from './api'
 import { Alert, Panel, ProgressBar } from './ui'
 import { MAX_IMAGE_BYTES } from './types'
-
-const storageKey = 'nail-booking.inspirationIds'
-
-function readIds(): string[] {
-  try {
-    const raw = sessionStorage.getItem(storageKey)
-    const parsed: unknown = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []
-  } catch {
-    return []
-  }
-}
-
-function writeIds(ids: string[]) {
-  sessionStorage.setItem(storageKey, JSON.stringify(ids))
-}
 
 type Preview = { id: string; src: string }
 
@@ -27,41 +11,16 @@ export function InspirationPage() {
   const confirm = useConfirm()
   const [photos, setPhotos] = useState<Preview[]>([])
   const [pendingSrc, setPendingSrc] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
   const [ratio, setRatio] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  useEffect(() => {
-    let active = true
-    const urls: string[] = []
-    Promise.all(
-      readIds().map(async (id) => {
-        await imageMetadata(id)
-        const blob = await imageThumbnail(id)
-        const src = URL.createObjectURL(blob)
-        urls.push(src)
-        return { id, src }
-      }),
-    )
-      .then((loaded) => {
-        if (!active) {
-          loaded.forEach((photo) => URL.revokeObjectURL(photo.src))
-          return
-        }
-        setPhotos(loaded)
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(authErrorMessage(reason, 'A saved inspiration photo could not be opened.'))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
-    return () => {
-      active = false
-      urls.forEach((url) => URL.revokeObjectURL(url))
+  async function onFiles(list: FileList | null) {
+    if (!list) return
+    for (const file of list) {
+      await onFile(file)
     }
-  }, [])
+  }
 
   async function onFile(file: File | undefined) {
     if (!file) return
@@ -82,9 +41,7 @@ export function InspirationPage() {
       const stored = await uploadInspiration(file, setRatio)
       const blob = await imageThumbnail(stored.id)
       const src = URL.createObjectURL(blob)
-      const ids = [stored.id, ...readIds().filter((id) => id !== stored.id)]
-      writeIds(ids)
-      setPhotos((current) => [{ id: stored.id, src }, ...current])
+      setPhotos((current) => [{ id: stored.id, src }, ...current.filter((photo) => photo.id !== stored.id)])
       setNotice('Photo saved. Only you can see it.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'That photo could not be stored. You can try the same file again.'))
@@ -140,7 +97,6 @@ export function InspirationPage() {
     setNotice(null)
     try {
       await deleteImage(id)
-      writeIds(readIds().filter((item) => item !== id))
       setPhotos((current) => {
         const match = current.find((photo) => photo.id === id)
         if (match) URL.revokeObjectURL(match.src)
@@ -161,22 +117,37 @@ export function InspirationPage() {
         <Alert message={error} />
       </div>
       {notice ? <p className="mt-3 rounded-2xl bg-[#fffaf7] px-4 py-3 text-sm text-[#6e2c3a]">{notice}</p> : null}
-      <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-[#6e2c3a] px-4 text-base font-semibold text-[#f6f0ea]">
-        Upload a photo
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          className="sr-only"
-          onChange={(event) => {
-            void onFile(event.target.files?.[0])
-            event.target.value = ''
-          }}
-        />
-      </label>
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-[#6e2c3a] px-4 text-base font-semibold text-[#f6f0ea]">
+          Choose photos
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="sr-only"
+            onChange={(event) => {
+              void onFiles(event.target.files)
+              event.target.value = ''
+            }}
+          />
+        </label>
+        <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-[#c48b93] px-4 text-base font-semibold text-[#6e2c3a]">
+          Take a photo
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            className="sr-only"
+            onChange={(event) => {
+              void onFile(event.target.files?.[0])
+              event.target.value = ''
+            }}
+          />
+        </label>
+      </div>
       <ProgressBar ratio={ratio} />
       {pendingSrc ? <img src={pendingSrc} alt="" className="mt-4 aspect-square w-full max-w-48 rounded-3xl object-cover" /> : null}
-      {loading ? <p className="mt-4 text-[#6d5b55]">Loading photos…</p> : null}
-      {!loading && photos.length === 0 ? (
+      {photos.length === 0 ? (
         <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm leading-5 text-[#6d5b55]">You have not saved an inspiration photo yet.</p>
       ) : null}
       <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">

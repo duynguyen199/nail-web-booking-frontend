@@ -185,27 +185,42 @@ export function LooksPage() {
   }
 
   return (
-    <Panel title="Looks" lede="Publish a look with several photos, choose the cover clients see first, and attach your price.">
+    <Panel title="Portfolio" lede="Publish a look with several photos, choose the cover clients see first, and attach your price.">
       <Alert message={error} />
       {notice ? (
         <div className="mb-3">
           <Notice>{notice}</Notice>
         </div>
       ) : null}
-      <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-[#6e2c3a] px-4 text-base font-semibold text-[#f6f0ea]">
-        New look
-        <input
-          id="portfolio-upload"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          multiple
-          className="sr-only"
-          onChange={(event) => {
-            void onUpload(event.target.files)
-            event.target.value = ''
-          }}
-        />
-      </label>
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full bg-[#6e2c3a] px-4 text-base font-semibold text-[#f6f0ea]">
+          New look
+          <input
+            id="portfolio-upload"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="sr-only"
+            onChange={(event) => {
+              void onUpload(event.target.files)
+              event.target.value = ''
+            }}
+          />
+        </label>
+        <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-[#c48b93] px-4 text-base font-semibold text-[#6e2c3a]">
+          Take a photo
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            capture="environment"
+            className="sr-only"
+            onChange={(event) => {
+              void onUpload(event.target.files)
+              event.target.value = ''
+            }}
+          />
+        </label>
+      </div>
       {uploadName ? <p className="mt-2 text-sm text-[#6d5b55]">{uploadName}</p> : null}
       <ProgressBar ratio={uploadRatio} />
       {previews.length > 0 ? (
@@ -244,7 +259,7 @@ export function LooksPage() {
                 ) : null}
                 {offerings.length === 0 ? (
                   <p className="mt-2 text-sm text-[#6d5b55]">
-                    <Link to="/technician/prices" className="font-semibold text-[#6e2c3a] underline">
+                    <Link to="/technician/services" className="font-semibold text-[#6e2c3a] underline">
                       Save a price
                     </Link>{' '}
                     before linking this look.

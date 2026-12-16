@@ -72,14 +72,14 @@ export function PricesPage() {
 
   if (loading) {
     return (
-      <Panel title="Prices">
+      <Panel title="Services">
         <p className="text-[#6d5b55]">Loading prices…</p>
       </Panel>
     )
   }
 
   return (
-    <Panel title="Prices" lede="Set your own price and duration for a catalog service. These are not the catalog defaults.">
+    <Panel title="Services" lede="Set your own price and duration for a catalog service. These are not the catalog defaults.">
       <Alert message={error} />
       <Notice>A saved price stays with that service.</Notice>
       {catalog.length === 0 ? <p className="mt-4 text-sm text-[#6d5b55]">No services are available to price yet.</p> : null}
