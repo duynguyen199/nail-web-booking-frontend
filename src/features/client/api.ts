@@ -2,6 +2,8 @@ import { authorizedBlob, authorizedJson, uploadWithProgress } from '../auth/api'
 import type {
   AppointmentVisit,
   ClientProfile,
+  DesignPage,
+  ImagePage,
   NailPreferences,
   PublicDesign,
   StoredImage,
@@ -35,6 +37,40 @@ export function listTechnicians(page: number): Promise<TechnicianPage> {
 
 export function listDesigns(techUserId: string): Promise<PublicDesign[]> {
   return authorizedJson<PublicDesign[]>('GET', `/portfolio/${encodeURIComponent(techUserId)}/portfolio`)
+}
+
+export type ExploreQuery = {
+  color?: string
+  shape?: string
+  length?: string
+  category?: string
+  sort?: 'newest' | 'oldest' | 'price_asc' | 'price_desc'
+  page?: number
+  limit?: number
+}
+
+export function exploreDesigns(query: ExploreQuery): Promise<DesignPage> {
+  const params = new URLSearchParams()
+  if (query.color) params.set('color', query.color)
+  if (query.shape) params.set('shape', query.shape)
+  if (query.length) params.set('length', query.length)
+  if (query.category) params.set('category', query.category)
+  if (query.sort) params.set('sort', query.sort)
+  params.set('page', String(query.page ?? 1))
+  params.set('limit', String(query.limit ?? 12))
+  return authorizedJson<DesignPage>('GET', `/designs?${params.toString()}`)
+}
+
+export function listInspiration(page: number): Promise<ImagePage> {
+  return authorizedJson<ImagePage>('GET', `/images/inspiration?page=${page}&limit=12`)
+}
+
+export function shareInspiration(imageId: string, technicianId: string): Promise<{ technicianId: string }> {
+  return authorizedJson<{ technicianId: string }>('POST', `/images/${encodeURIComponent(imageId)}/shares`, { technicianId })
+}
+
+export function revokeInspiration(imageId: string, technicianId: string): Promise<void> {
+  return authorizedJson<void>('DELETE', `/images/${encodeURIComponent(imageId)}/shares/${encodeURIComponent(technicianId)}`)
 }
 
 export function listAppointments(): Promise<AppointmentVisit[]> {

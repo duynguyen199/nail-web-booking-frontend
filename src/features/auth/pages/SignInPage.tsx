@@ -5,6 +5,8 @@ import { useAuth } from '../context'
 import { homePath, paths } from '../config'
 import { hasErrors, validateSignIn, type SignInFields } from '../validation'
 import { AuthenticatorQr } from '../AuthenticatorQr'
+import { RecoveryCodes } from '../RecoveryCodes'
+import { isAuthenticatorOrRecoveryCode } from '../recovery'
 import { AuthCard, AuthShell, FormAlert, SubmitButton, TextField, TextLink } from '../ui'
 
 export function SignInPage() {
@@ -22,6 +24,23 @@ export function SignInPage() {
   >(null)
   const [code, setCode] = useState('')
   const [codeSubmitted, setCodeSubmitted] = useState(false)
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
+
+  if (recoveryCodes) {
+    return (
+      <AuthShell>
+        <AuthCard title="Save your recovery codes" lede="Write these down or download them before you leave this page.">
+          <RecoveryCodes
+            codes={recoveryCodes}
+            onAcknowledge={() => {
+              setRecoveryCodes(null)
+              if (auth.user) navigate(homePath(auth.user.role), { replace: true })
+            }}
+          />
+        </AuthCard>
+      </AuthShell>
+    )
+  }
 
   if (auth.user) return <Navigate to={homePath(auth.user.role)} replace />
 
@@ -66,14 +85,16 @@ export function SignInPage() {
     if (!challenge) return
     setCodeSubmitted(true)
     setFormError(null)
-    if (!/^\d{6}$/.test(code)) return
+    if (!isAuthenticatorOrRecoveryCode(code)) return
     setPending(true)
     try {
-      const user =
-        challenge.purpose === 'verify'
-          ? await auth.verifyMfa(challenge.mfaToken, code)
-          : await auth.enableMfa(challenge.mfaToken, code)
-      navigate(homePath(user.role), { replace: true })
+      if (challenge.purpose === 'verify') {
+        const user = await auth.verifyMfa(challenge.mfaToken, code.trim())
+        navigate(homePath(user.role), { replace: true })
+        return
+      }
+      const enrolled = await auth.enableMfa(challenge.mfaToken, code.trim())
+      setRecoveryCodes(enrolled.recoveryCodes)
     } catch (error) {
       setFormError(authErrorMessage(error, 'That code did not sign you in.'))
     } finally {
@@ -89,7 +110,7 @@ export function SignInPage() {
           lede={
             challenge.purpose === 'enable'
               ? 'Add this account to your authenticator app, then enter the 6-digit code.'
-              : 'Enter the 6-digit code from your authenticator app.'
+              : 'Enter the 6-digit authenticator code, or one unused recovery code.'
           }
         >
           <form onSubmit={onCode} noValidate>
@@ -102,17 +123,25 @@ export function SignInPage() {
               </div>
             ) : null}
             <label className="block text-sm font-semibold" htmlFor="mfa-signin-code">
-              6-digit code
+              {challenge.purpose === 'enable' ? '6-digit code' : 'Authenticator or recovery code'}
               <input
                 id="mfa-signin-code"
-                inputMode="numeric"
+                inputMode={challenge.purpose === 'enable' ? 'numeric' : 'text'}
                 autoComplete="one-time-code"
                 value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4 tracking-[0.3em]"
+                onChange={(event) =>
+                  setCode(
+                    challenge.purpose === 'enable'
+                      ? event.target.value.replace(/\D/g, '').slice(0, 6)
+                      : event.target.value.toUpperCase().slice(0, 11),
+                  )
+                }
+                className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4 tracking-[0.2em]"
               />
             </label>
-            {codeSubmitted && !/^\d{6}$/.test(code) ? <p className="mt-1 text-sm text-[#6e2c3a]">Enter the 6-digit code.</p> : null}
+            {codeSubmitted && !isAuthenticatorOrRecoveryCode(code) ? (
+              <p className="mt-1 text-sm text-[#6e2c3a]">Enter the 6-digit code or a recovery code.</p>
+            ) : null}
             <SubmitButton pending={pending} label="Continue" pendingLabel="Checking…" />
           </form>
           <p className="mt-4 text-sm leading-6 text-[#6d5b55]">

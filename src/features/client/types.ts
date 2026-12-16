@@ -3,6 +3,11 @@ export type NailPreferences = {
   lengths: string[]
   colors: string[]
   notes: string | null
+  location: string | null
+  budget: string | null
+  occasion: string | null
+  style: string | null
+  finish: string | null
 }
 
 export type FavoriteDesign = {
@@ -47,8 +52,36 @@ export type PublicDesign = {
   key: string
   url: string
   createdAt: string
+  name?: string | null
+  description?: string | null
+  shape?: string | null
+  length?: string | null
+  colors?: string[]
+  technique?: string | null
+  finish?: string | null
+  style?: string | null
+  occasion?: string | null
+  publication?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+  audience?: 'PUBLIC' | 'PRIVATE'
+  category?: string | null
   service: PortfolioService | null
   photos: DesignPhoto[]
+}
+
+export type DesignPage = {
+  data: PublicDesign[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+}
+
+export type ImagePage = {
+  data: StoredImage[]
+  total: number
+  page: number
+  limit: number
+  totalPages: number
 }
 
 export type PublicTechnician = {

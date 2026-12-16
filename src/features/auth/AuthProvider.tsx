@@ -6,6 +6,7 @@ import {
   forgotPassword,
   logout,
   logoutAll,
+  regenerateRecoveryCodes,
   registerAccount,
   resendVerification,
   resetPassword,
@@ -90,11 +91,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       enableMfa: async (mfaToken, code) => {
         const next = await enableMfa(mfaToken, code)
         setNotice(null)
-        setUser(next)
+        setUser(next.user)
         setStatus('authenticated')
         return next
       },
       beginMfaSetup,
+      regenerateRecoveryCodes,
       disableMfa: async (password, code) => {
         await disableMfa(password, code)
         setUser(null)

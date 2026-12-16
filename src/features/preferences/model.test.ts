@@ -8,6 +8,7 @@ describe('persistedNailPreferences', () => {
       lengths: ['short'],
       colors: ['nude'],
       notes: 'Gel only',
+      location: '  ',
       budget: '80',
       occasion: 'wedding',
       style: 'bridal',
@@ -18,7 +19,11 @@ describe('persistedNailPreferences', () => {
       lengths: ['short'],
       colors: ['nude'],
       notes: 'Gel only',
+      location: null,
+      budget: '80',
+      occasion: 'wedding',
+      style: 'bridal',
+      finish: 'gloss',
     })
-    expect(saved).not.toHaveProperty('budget')
   })
 })

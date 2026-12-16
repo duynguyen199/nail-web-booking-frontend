@@ -8,6 +8,11 @@ export type GalleryFilters = {
   price: PriceBand
   style: string
   duration: '' | 'under-45' | '45-90' | 'over-90'
+  color?: string
+  shape?: string
+  length?: string
+  category?: string
+  sort?: 'newest' | 'oldest' | 'price_asc' | 'price_desc'
 }
 
 export type GalleryItem = {
@@ -41,6 +46,12 @@ export function designVisible(item: GalleryItem, filters: GalleryFilters): boole
     ...technician.specialties,
     design.service?.name,
     design.service?.description,
+    design.name,
+    design.description,
+    design.shape,
+    design.length,
+    design.category,
+    ...(design.colors ?? []),
   ]
     .filter((value): value is string => Boolean(value && value.trim()))
     .join(' ')
