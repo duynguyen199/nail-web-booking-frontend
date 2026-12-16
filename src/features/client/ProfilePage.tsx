@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { authErrorMessage } from '../auth/api'
+import { emailChangeNeedsVerification, isEmailAddress } from './email'
 import { useAuth } from '../auth/context'
 import { useConfirm } from '../confirmContext'
 import { imageIdFromUrl } from '../uploads'
@@ -15,11 +16,12 @@ const phonePattern = /^\+?[1-9]\d{1,14}$/
 const emptyPreferences: NailPreferences = { shapes: [], lengths: [], colors: [], notes: null }
 
 export function ProfilePage() {
-  const { logoutAll } = useAuth()
+  const { logoutAll, resendVerification } = useAuth()
   const confirm = useConfirm()
   const [fullName, setFullName] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
   const [email, setEmail] = useState('')
+  const [savedEmail, setSavedEmail] = useState('')
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [preferences, setPreferences] = useState<NailPreferences>(emptyPreferences)
   const [custom, setCustom] = useState('')
@@ -28,7 +30,7 @@ export function ProfilePage() {
   const [uploadRatio, setUploadRatio] = useState<number | null>(null)
   const [localPreview, setLocalPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -39,6 +41,7 @@ export function ProfilePage() {
         setFullName(profile.fullName ?? '')
         setPhoneNumber(profile.phoneNumber)
         setEmail(profile.email)
+        setSavedEmail(profile.email)
         setAvatarUrl(profile.avatarUrl)
         setPreferences(profile.nailPreferences)
       })
@@ -81,7 +84,7 @@ export function ProfilePage() {
   async function onAvatar(file: File | undefined) {
     if (!file) return
     setError(null)
-    setSaved(false)
+    setNotice(null)
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setError('Use a JPEG, PNG, or WebP photo.')
       return
@@ -129,7 +132,7 @@ export function ProfilePage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaved(false)
+    setNotice(null)
     setError(null)
     const name = fullName.trim()
     if (!name || name.length > 80) {
@@ -138,6 +141,11 @@ export function ProfilePage() {
     }
     if (!phonePattern.test(phoneNumber.trim())) {
       setFieldError('Use a phone number with the country code, such as +12025550123.')
+      return
+    }
+    const nextEmail = email.trim()
+    if (!isEmailAddress(nextEmail)) {
+      setFieldError('Enter a valid email address.')
       return
     }
     const notes = preferences.notes?.trim() ?? ''
@@ -150,6 +158,7 @@ export function ProfilePage() {
     try {
       const profile = await saveClientProfile({
         fullName: name,
+        email: nextEmail,
         phoneNumber: phoneNumber.trim(),
         nailPreferences: persistedNailPreferences({
           shapes: preferences.shapes,
@@ -165,7 +174,19 @@ export function ProfilePage() {
       setPreferences(profile.nailPreferences)
       setFullName(profile.fullName ?? '')
       setPhoneNumber(profile.phoneNumber)
-      setSaved(true)
+      setEmail(profile.email)
+      const changed = emailChangeNeedsVerification(savedEmail, profile.email, profile.emailVerified)
+      setSavedEmail(profile.email)
+      if (changed) {
+        try {
+          await resendVerification(profile.email)
+          setNotice('Your email was updated. Check the new inbox and verify it before you sign in again.')
+        } catch {
+          setNotice('Your email was updated. Verify it from the sign-in page before you sign in again.')
+        }
+      } else {
+        setNotice('Saved.')
+      }
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'Your profile could not be saved.'))
     } finally {
@@ -184,9 +205,9 @@ export function ProfilePage() {
   return (
     <Panel title="Profile" lede="Your name, phone, photo, and nail preferences are stored on your account.">
       <Alert message={error} />
-      {saved ? (
+      {notice ? (
         <div className="mb-3">
-          <Notice tone="plain">Saved.</Notice>
+          <Notice tone="plain">{notice}</Notice>
         </div>
       ) : null}
       <div className="flex items-center gap-4">
@@ -217,11 +238,20 @@ export function ProfilePage() {
       </div>
       <ProgressBar ratio={uploadRatio} />
       <p className="mt-2 text-sm text-[#6d5b55]">JPEG, PNG, or WebP up to 5 MB.</p>
-      <p className="mt-2 text-sm">
-        <span className="font-semibold">Email</span> {email}
-      </p>
       <form onSubmit={onSubmit} className="mt-4" noValidate>
         <Alert message={fieldError} />
+        <label className="mt-4 block text-sm font-semibold" htmlFor="email">
+          Email
+        </label>
+        <input
+          id="email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4"
+        />
         <label className="mt-4 block text-sm font-semibold" htmlFor="fullName">
           Name
         </label>
