@@ -13,7 +13,17 @@ import { MAX_IMAGE_BYTES, SUGGESTED_COLORS, SUGGESTED_LENGTHS, SUGGESTED_SHAPES,
 
 const phonePattern = /^\+?[1-9]\d{1,14}$/
 
-const emptyPreferences: NailPreferences = { shapes: [], lengths: [], colors: [], notes: null }
+const emptyPreferences: NailPreferences = {
+  shapes: [],
+  lengths: [],
+  colors: [],
+  notes: null,
+  location: null,
+  budget: null,
+  occasion: null,
+  style: null,
+  finish: null,
+}
 
 export function ProfilePage() {
   const { logoutAll, resendVerification } = useAuth()
@@ -43,7 +53,7 @@ export function ProfilePage() {
         setEmail(profile.email)
         setSavedEmail(profile.email)
         setAvatarUrl(profile.avatarUrl)
-        setPreferences(profile.nailPreferences)
+        setPreferences({ ...emptyPreferences, ...profile.nailPreferences })
       })
       .catch((reason: unknown) => {
         if (active) setError(authErrorMessage(reason, 'Your profile could not be loaded.'))
@@ -165,13 +175,14 @@ export function ProfilePage() {
           lengths: preferences.lengths,
           colors: preferences.colors,
           notes: notes || null,
-          budget: null,
-          occasion: null,
-          style: null,
-          finish: null,
+          location: preferences.location,
+          budget: preferences.budget,
+          occasion: preferences.occasion,
+          style: preferences.style,
+          finish: preferences.finish,
         }),
       })
-      setPreferences(profile.nailPreferences)
+      setPreferences({ ...emptyPreferences, ...profile.nailPreferences })
       setFullName(profile.fullName ?? '')
       setPhoneNumber(profile.phoneNumber)
       setEmail(profile.email)
@@ -271,6 +282,11 @@ export function ProfilePage() {
           onChange={(event) => setPhoneNumber(event.target.value)}
           className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4"
         />
+        <PreferenceText id="location" label="Location" value={preferences.location ?? ''} onChange={(location) => setPreferences((current) => ({ ...current, location }))} />
+        <PreferenceText id="budget" label="Budget" value={preferences.budget ?? ''} onChange={(budget) => setPreferences((current) => ({ ...current, budget }))} />
+        <PreferenceText id="occasion" label="Occasion" value={preferences.occasion ?? ''} onChange={(occasion) => setPreferences((current) => ({ ...current, occasion }))} />
+        <PreferenceText id="style" label="Style" value={preferences.style ?? ''} onChange={(style) => setPreferences((current) => ({ ...current, style }))} />
+        <PreferenceText id="finish" label="Finish" value={preferences.finish ?? ''} onChange={(finish) => setPreferences((current) => ({ ...current, finish }))} />
         <NailPreferenceFields title="Shapes" options={SUGGESTED_SHAPES} selected={preferences.shapes} onToggle={(value) => toggle('shapes', value)} />
         <NailPreferenceFields title="Lengths" options={SUGGESTED_LENGTHS} selected={preferences.lengths} onToggle={(value) => toggle('lengths', value)} />
         <NailPreferenceFields title="Colors" options={SUGGESTED_COLORS} selected={preferences.colors} onToggle={(value) => toggle('colors', value)} />
@@ -318,5 +334,24 @@ export function ProfilePage() {
       </button>
       <AuthenticatorPanel />
     </Panel>
+  )
+}
+
+function PreferenceText({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className="mt-4 block text-sm font-semibold" htmlFor={id}>
+      {label}
+      <input id={id} value={value} onChange={(event) => onChange(event.target.value)} className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4" />
+    </label>
   )
 }

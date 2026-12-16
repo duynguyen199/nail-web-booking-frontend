@@ -1,13 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { authErrorMessage } from '../auth/api'
-import { addFavorite, getClientProfile, listDesigns, listTechnicians, removeFavorite } from './api'
+import { addFavorite, exploreDesigns, getClientProfile, listTechnicians, removeFavorite } from './api'
 import { minutes, money } from './format'
 import { designVisible, type GalleryFilters, type GalleryItem, type PriceBand } from './gallery'
 import { Alert, Panel, PrimaryButton } from './ui'
 import type { PublicTechnician } from './types'
 
-const emptyFilters = { query: '', location: '', price: '' as PriceBand, style: '', duration: '' as const }
+const emptyFilters = {
+  query: '',
+  location: '',
+  price: '' as PriceBand,
+  style: '',
+  duration: '' as const,
+  color: '',
+  shape: '',
+  length: '',
+  category: '',
+  sort: 'newest' as const,
+}
 
 export function ExplorePage() {
   const [techs, setTechs] = useState<PublicTechnician[]>([])
@@ -15,6 +26,8 @@ export function ExplorePage() {
   const [saved, setSaved] = useState<Set<string>>(new Set())
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [designPage, setDesignPage] = useState(1)
+  const [designPages, setDesignPages] = useState(1)
   const [filters, setFilters] = useState<GalleryFilters>(emptyFilters)
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -25,13 +38,10 @@ export function ExplorePage() {
     let active = true
     setLoading(true)
     listTechnicians(page)
-      .then(async (result) => {
+      .then((result) => {
         if (!active) return
         setTechs((current) => (page === 1 ? result.data : [...current, ...result.data]))
         setTotalPages(result.totalPages)
-        const incoming = await loadLooks(result.data)
-        if (!active) return
-        setItems((current) => (page === 1 ? incoming : [...current, ...incoming]))
       })
       .catch((reason: unknown) => {
         if (active) setError(authErrorMessage(reason, 'Studios could not be loaded.'))
@@ -43,6 +53,39 @@ export function ExplorePage() {
       active = false
     }
   }, [page])
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    exploreDesigns({
+      color: filters.color,
+      shape: filters.shape,
+      length: filters.length,
+      category: filters.category,
+      sort: filters.sort,
+      page: designPage,
+      limit: 12,
+    })
+      .then((result) => {
+        if (!active) return
+        setDesignPages(result.totalPages || 1)
+        setItems(
+          result.data.map((design) => ({
+            design,
+            technician: techs.find((tech) => tech.userId === design.techId) ?? unknownStudio(design.techId),
+          })),
+        )
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(authErrorMessage(reason, 'Looks could not be loaded.'))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [filters.color, filters.shape, filters.length, filters.category, filters.sort, designPage, techs])
 
   useEffect(() => {
     let active = true
@@ -139,6 +182,68 @@ export function ExplorePage() {
           ]}
           anyLabel="Any duration"
         />
+        <FilterSelect
+          id="explore-color"
+          label="Color"
+          value={filters.color ?? ''}
+          onChange={(color) => {
+            setDesignPage(1)
+            setFilters((current) => ({ ...current, color }))
+          }}
+          options={['nude', 'pink', 'red', 'black', 'white', 'gold']}
+          anyLabel="Any color"
+        />
+        <FilterSelect
+          id="explore-shape"
+          label="Shape"
+          value={filters.shape ?? ''}
+          onChange={(shape) => {
+            setDesignPage(1)
+            setFilters((current) => ({ ...current, shape }))
+          }}
+          options={['almond', 'square', 'oval', 'coffin', 'stiletto']}
+          anyLabel="Any shape"
+        />
+        <FilterSelect
+          id="explore-length"
+          label="Length"
+          value={filters.length ?? ''}
+          onChange={(length) => {
+            setDesignPage(1)
+            setFilters((current) => ({ ...current, length }))
+          }}
+          options={['short', 'medium', 'long']}
+          anyLabel="Any length"
+        />
+        <label className="block text-sm font-semibold" htmlFor="explore-category">
+          Category
+          <input
+            id="explore-category"
+            value={filters.category}
+            onChange={(event) => {
+              setDesignPage(1)
+              setFilters((current) => ({ ...current, category: event.target.value }))
+            }}
+            placeholder="Gel or a category name"
+            className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4"
+          />
+        </label>
+        <FilterSelect
+          id="explore-sort"
+          label="Sort"
+          value={filters.sort ?? 'newest'}
+          onChange={(sort) => {
+            setDesignPage(1)
+            setFilters((current) => ({ ...current, sort: (sort || 'newest') as GalleryFilters['sort'] }))
+          }}
+          options={[
+            ['newest', 'Newest'],
+            ['oldest', 'Oldest'],
+            ['price_asc', 'Price, low to high'],
+            ['price_desc', 'Price, high to low'],
+          ]}
+          anyLabel="Newest"
+        />
       </div>
       {loading && items.length === 0 ? <div className="mt-4 h-48 animate-pulse rounded-3xl bg-[#f4e4e6]" /> : null}
       {!loading && visible.length === 0 && !error ? (
@@ -162,7 +267,7 @@ export function ExplorePage() {
                 )}
               </Link>
               <div className="px-3 py-3">
-                <p className="text-sm font-semibold leading-5">{priced ? priced.name : 'Request a quote'}</p>
+                <p className="text-sm font-semibold leading-5">{item.design.name || (priced ? priced.name : 'Request a quote')}</p>
                 {priced ? (
                   <p className="text-sm text-[#6d5b55]">
                     {money(priced.price)} · {minutes(priced.durationMinutes)}
@@ -171,12 +276,14 @@ export function ExplorePage() {
                 <Link to={`/client/technicians/${item.technician.userId}`} className="mt-1 block text-sm text-[#6e2c3a]">
                   {item.technician.businessName || item.technician.username}
                 </Link>
-                <Link
-                  to={`/studio/${item.technician.username}/book/${item.design.id}`}
-                  className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea]"
-                >
-                  Book this look
-                </Link>
+                {item.technician.username ? (
+                  <Link
+                    to={`/studio/${item.technician.username}/book/${item.design.id}`}
+                    className="mt-2 flex min-h-11 items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea]"
+                  >
+                    Book this look
+                  </Link>
+                ) : null}
                 <button
                   type="button"
                   aria-pressed={isSaved}
@@ -191,6 +298,13 @@ export function ExplorePage() {
           )
         })}
       </ul>
+      {designPage < designPages ? (
+        <div className="mt-4">
+          <PrimaryButton pending={loading} onClick={() => setDesignPage((current) => current + 1)}>
+            {loading ? 'Loading…' : 'Next page'}
+          </PrimaryButton>
+        </div>
+      ) : null}
       <h2 className="mt-8 text-lg font-bold text-[#6e2c3a]">Studios</h2>
       {techs.length === 0 && !loading ? <p className="mt-3 text-sm text-[#6d5b55]">No approved studios are public yet.</p> : null}
       <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -243,18 +357,22 @@ export function ExplorePage() {
   )
 }
 
-async function loadLooks(techs: PublicTechnician[]): Promise<GalleryItem[]> {
-  const groups = await Promise.all(
-    techs.map(async (technician) => {
-      try {
-        const designs = await listDesigns(technician.userId)
-        return designs.map((design) => ({ design, technician }))
-      } catch {
-        return []
-      }
-    }),
-  )
-  return groups.flat()
+function unknownStudio(techId: string): PublicTechnician {
+  return {
+    id: techId,
+    userId: techId,
+    username: '',
+    businessName: null,
+    description: null,
+    bio: null,
+    profilePictureUrl: null,
+    coverImageUrl: null,
+    yearOfExp: 0,
+    specialties: [],
+    location: null,
+    ratingAvg: 0,
+    portfolio: [],
+  }
 }
 
 function FilterSelect({

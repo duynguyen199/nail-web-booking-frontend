@@ -1,5 +1,6 @@
 import { apiBaseUrl } from './config'
 import { readRefreshToken, writeRefreshToken } from './storage'
+import { readRecoveryCodes } from './recovery'
 import { readMfaSetup, readSignInOutcome, type SignInOutcome } from './signin'
 import type { PublicUser, RegisterRequest, SessionResponse, UpdateMeRequest } from './types'
 
@@ -68,14 +69,32 @@ export async function verifyMfa(mfaToken: string, code: string): Promise<PublicU
   return applySession(outcome.session)
 }
 
-export async function enableMfa(mfaToken: string, code: string): Promise<PublicUser> {
+export async function enableMfa(mfaToken: string, code: string): Promise<{ user: PublicUser; recoveryCodes: string[] }> {
   const body = await request<unknown>('/auth/mfa/enable', {
     method: 'POST',
     json: { mfaToken, code },
   })
   const outcome = asOutcome(body)
   if (outcome.type !== 'session') throw new AuthApiError(401, 'That code did not turn on your authenticator.')
-  return applySession(outcome.session)
+  let recoveryCodes: string[]
+  try {
+    recoveryCodes = readRecoveryCodes(body)
+  } catch (error) {
+    throw new AuthApiError(502, error instanceof Error ? error.message : 'Recovery codes were not returned.')
+  }
+  return { user: applySession(outcome.session), recoveryCodes }
+}
+
+export async function regenerateRecoveryCodes(password: string, code: string): Promise<string[]> {
+  const body = await authorized<unknown>('/auth/mfa/recovery-codes', {
+    method: 'POST',
+    json: { password, code },
+  })
+  try {
+    return readRecoveryCodes(body)
+  } catch (error) {
+    throw new AuthApiError(502, error instanceof Error ? error.message : 'Recovery codes were not returned.')
+  }
 }
 
 export async function beginMfaSetup(): Promise<{ mfaToken: string; secret: string; otpauthUrl: string }> {

@@ -55,14 +55,43 @@ export type LinkedService = {
   isActive: boolean
 }
 
+export type DesignPublication = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+export type DesignAudience = 'PUBLIC' | 'PRIVATE'
+
 export type PortfolioDesign = {
   id: string
   techId: string
   key: string
   url: string
   createdAt: string
+  name?: string | null
+  description?: string | null
+  shape?: string | null
+  length?: string | null
+  colors?: string[]
+  technique?: string | null
+  finish?: string | null
+  style?: string | null
+  occasion?: string | null
+  publication?: DesignPublication
+  audience?: DesignAudience
+  category?: string | null
   service: LinkedService | null
   photos: DesignPhoto[]
+}
+
+export type DesignDetailsInput = {
+  name?: string
+  description?: string
+  shape?: string
+  length?: string
+  colors?: string[]
+  technique?: string
+  finish?: string
+  style?: string
+  occasion?: string
+  publication?: DesignPublication
+  audience?: DesignAudience
 }
 
 export type CatalogService = {

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 import { authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
 import { useConfirm } from '../confirmContext'
-import { addDesignPhoto, deletePhoto, linkDesign, listDesigns, listOfferings, replacePhoto, uploadDesign } from './api'
+import { addDesignPhoto, deletePhoto, linkDesign, listMyDesigns, listOfferings, orderDesignPhotos, replacePhoto, uploadDesign } from './api'
+import { DesignEditor } from './DesignEditor'
+import { movePhoto } from './photos'
 import { isCoverPhoto } from '../client/gallery'
 import { photoFileError } from './studio'
 import { money, minutes } from '../client/format'
@@ -27,7 +29,7 @@ export function LooksPage() {
   useEffect(() => {
     if (!user) return
     let active = true
-    Promise.all([listDesigns(user.id), listOfferings(user.id)])
+    Promise.all([listMyDesigns(), listOfferings(user.id)])
       .then(([nextDesigns, nextOfferings]) => {
         if (!active) return
         setDesigns(nextDesigns)
@@ -47,7 +49,7 @@ export function LooksPage() {
 
   async function refresh() {
     if (!user) return
-    const next = await listDesigns(user.id)
+    const next = await listMyDesigns()
     setDesigns(next)
     setLinks(Object.fromEntries(next.map((design) => [design.id, design.service?.id ?? ''])))
   }
@@ -162,6 +164,19 @@ export function LooksPage() {
     }
   }
 
+  async function onOrder(designId: string, photoIds: string[], coverPhotoId: string) {
+    setBusy(designId)
+    setError(null)
+    try {
+      await orderDesignPhotos(designId, photoIds, coverPhotoId)
+      await refresh()
+    } catch (reason: unknown) {
+      setError(authErrorMessage(reason, 'The photos could not be reordered.'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   async function onLink(designId: string, technicianServiceId: string | null) {
     setBusy(designId)
     setError(null)
@@ -251,7 +266,12 @@ export function LooksPage() {
                 </div>
               )}
               <div className="px-4 py-4">
-                <p className="text-sm font-semibold">{design.service ? design.service.name : 'Request a quote'}</p>
+                <p className="text-sm font-semibold">{design.name || (design.service ? design.service.name : 'Request a quote')}</p>
+                <p className="text-xs text-[#6d5b55]">
+                  {design.publication === 'DRAFT' ? 'Draft' : design.publication === 'ARCHIVED' ? 'Archived' : 'Published'}
+                  {' · '}
+                  {design.audience === 'PRIVATE' ? 'Private' : 'Public'}
+                </p>
                 {design.service ? (
                   <p className="text-sm text-[#6d5b55]">
                     {money(design.service.price)} · {minutes(design.service.durationMinutes)}
@@ -329,6 +349,39 @@ export function LooksPage() {
                         {src ? <img src={src} alt="" className="aspect-square w-full object-cover" /> : <div className="aspect-square bg-[#f4e4e6]" />}
                         <div className="flex flex-col gap-1 px-2 py-2">
                           <span className="text-xs font-semibold text-[#6e2c3a]">{cover ? 'Cover' : `Photo ${index + 1}`}</span>
+                          <button
+                            type="button"
+                            disabled={busy === design.id || index === 0}
+                            onClick={() => {
+                              const ids = movePhoto(design.photos.map((item) => item.id), photo.id, -1)
+                              if (ids) void onOrder(design.id, ids, cover ? photo.id : design.photos.find((item) => isCoverPhoto(design, item))?.id || ids[0])
+                            }}
+                            className="min-h-11 rounded-full text-sm font-semibold text-[#6e2c3a] disabled:opacity-60"
+                          >
+                            Move earlier
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy === design.id || index === design.photos.length - 1}
+                            onClick={() => {
+                              const ids = movePhoto(design.photos.map((item) => item.id), photo.id, 1)
+                              const coverId = design.photos.find((item) => isCoverPhoto(design, item))?.id || ids?.[0]
+                              if (ids && coverId) void onOrder(design.id, ids, coverId)
+                            }}
+                            className="min-h-11 rounded-full text-sm font-semibold text-[#6e2c3a] disabled:opacity-60"
+                          >
+                            Move later
+                          </button>
+                          {cover ? null : (
+                            <button
+                              type="button"
+                              disabled={busy === design.id}
+                              onClick={() => void onOrder(design.id, design.photos.map((item) => item.id), photo.id)}
+                              className="min-h-11 rounded-full text-sm font-semibold text-[#6e2c3a] disabled:opacity-60"
+                            >
+                              Make cover
+                            </button>
+                          )}
                           <label className="min-h-11 cursor-pointer rounded-full py-2 text-center text-sm font-semibold text-[#6e2c3a]">
                             Replace
                             <input
@@ -354,6 +407,7 @@ export function LooksPage() {
                     )
                   })}
                 </ul>
+                <DesignEditor design={design} onChanged={refresh} />
               </div>
             </li>
           )

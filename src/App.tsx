@@ -20,6 +20,7 @@ import { CalendarPage } from './features/technician/CalendarPage'
 import { LooksPage } from './features/technician/LooksPage'
 import { OverviewPage } from './features/technician/OverviewPage'
 import { PricesPage } from './features/technician/PricesPage'
+import { SharedPage } from './features/technician/SharedPage'
 import { StudioPage as TechnicianStudioPage } from './features/technician/StudioPage'
 import { TechnicianLayout } from './features/technician/ui'
 import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
@@ -73,6 +74,7 @@ function App() {
         <Route index element={<OverviewPage />} />
         <Route path="studio" element={<TechnicianStudioPage />} />
         <Route path="portfolio" element={<LooksPage />} />
+        <Route path="shared" element={<SharedPage />} />
         <Route path="looks" element={<Navigate to="/technician/portfolio" replace />} />
         <Route path="services" element={<PricesPage />} />
         <Route path="prices" element={<Navigate to="/technician/services" replace />} />

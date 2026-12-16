@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { authErrorMessage } from '../auth/api'
 import { useConfirm } from '../confirmContext'
-import { deleteImage, imageThumbnail, replaceImage, uploadInspiration } from './api'
-import { Alert, Panel, ProgressBar } from './ui'
-import { MAX_IMAGE_BYTES } from './types'
+import { deleteImage, imageThumbnail, listInspiration, listTechnicians, replaceImage, revokeInspiration, shareInspiration, uploadInspiration } from './api'
+import { Alert, Panel, PrimaryButton, ProgressBar } from './ui'
+import { MAX_IMAGE_BYTES, type PublicTechnician } from './types'
 
 type Preview = { id: string; src: string }
 
@@ -14,6 +14,54 @@ export function InspirationPage() {
   const [ratio, setRatio] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+  const [reload, setReload] = useState(0)
+  const [totalPages, setTotalPages] = useState(1)
+  const [technicians, setTechnicians] = useState<PublicTechnician[]>([])
+  const [shares, setShares] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    let active = true
+    listTechnicians(1)
+      .then((result) => {
+        if (active) setTechnicians(result.data)
+      })
+      .catch(() => {
+        if (active) setTechnicians([])
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    listInspiration(page)
+      .then(async (result) => {
+        if (!active) return
+        setTotalPages(result.totalPages || 1)
+        const loaded = await Promise.all(
+          result.data.map(async (image) => {
+            const blob = await imageThumbnail(image.id)
+            return { id: image.id, src: URL.createObjectURL(blob) }
+          }),
+        )
+        if (!active) {
+          loaded.forEach((photo) => URL.revokeObjectURL(photo.src))
+          return
+        }
+        setPhotos((current) => {
+          current.forEach((photo) => URL.revokeObjectURL(photo.src))
+          return loaded
+        })
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(authErrorMessage(reason, 'Your inspiration photos could not be loaded.'))
+      })
+    return () => {
+      active = false
+    }
+  }, [page, reload])
 
   async function onFiles(list: FileList | null) {
     if (!list) return
@@ -38,10 +86,9 @@ export function InspirationPage() {
     setPendingSrc(preview)
     setRatio(0)
     try {
-      const stored = await uploadInspiration(file, setRatio)
-      const blob = await imageThumbnail(stored.id)
-      const src = URL.createObjectURL(blob)
-      setPhotos((current) => [{ id: stored.id, src }, ...current.filter((photo) => photo.id !== stored.id)])
+      await uploadInspiration(file, setRatio)
+      setPage(1)
+      setReload((current) => current + 1)
       setNotice('Photo saved. Only you can see it.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'That photo could not be stored. You can try the same file again.'))
@@ -69,13 +116,7 @@ export function InspirationPage() {
     setRatio(0)
     try {
       await replaceImage(id, file, setRatio)
-      const blob = await imageThumbnail(id)
-      const src = URL.createObjectURL(blob)
-      setPhotos((current) => {
-        const previous = current.find((photo) => photo.id === id)
-        if (previous) URL.revokeObjectURL(previous.src)
-        return current.map((photo) => (photo.id === id ? { id, src } : photo))
-      })
+      setReload((current) => current + 1)
       setNotice('Photo replaced.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'That photo could not be replaced. The previous one is still saved.'))
@@ -97,11 +138,7 @@ export function InspirationPage() {
     setNotice(null)
     try {
       await deleteImage(id)
-      setPhotos((current) => {
-        const match = current.find((photo) => photo.id === id)
-        if (match) URL.revokeObjectURL(match.src)
-        return current.filter((photo) => photo.id !== id)
-      })
+      setReload((current) => current + 1)
       setNotice('Photo removed.')
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, 'That photo could not be removed.'))
@@ -111,7 +148,7 @@ export function InspirationPage() {
   return (
     <Panel
       title="Inspiration"
-      lede="These photos stay private. They are not part of a public studio."
+      lede="These photos stay on your account and reload on every device. Sharing one with a technician does not make it public."
     >
       <div className="mt-4">
         <Alert message={error} />
@@ -176,10 +213,63 @@ export function InspirationPage() {
               >
                 Remove
               </button>
+              <label className="block text-sm font-semibold" htmlFor={`share-${photo.id}`}>
+                Technician
+                <select
+                  id={`share-${photo.id}`}
+                  value={shares[photo.id] ?? ''}
+                  onChange={(event) => setShares((current) => ({ ...current, [photo.id]: event.target.value }))}
+                  className="mt-1 min-h-11 w-full rounded-2xl border border-[#e4d3cc] bg-white px-2 text-sm"
+                >
+                  <option value="">Choose</option>
+                  {technicians.map((tech) => (
+                    <option key={tech.userId} value={tech.userId}>
+                      {tech.businessName || tech.username}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const technicianId = shares[photo.id]
+                  if (!technicianId) {
+                    setError('Choose an approved technician.')
+                    return
+                  }
+                  void shareInspiration(photo.id, technicianId)
+                    .then(() => setNotice('Shared. The photo stays private.'))
+                    .catch((reason: unknown) => setError(authErrorMessage(reason, 'That photo could not be shared.')))
+                }}
+                className="min-h-11 w-full rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]"
+              >
+                Share
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const technicianId = shares[photo.id]
+                  if (!technicianId) {
+                    setError('Choose the technician to stop sharing with.')
+                    return
+                  }
+                  void revokeInspiration(photo.id, technicianId)
+                    .then(() => setNotice('That technician can no longer open this photo.'))
+                    .catch((reason: unknown) => setError(authErrorMessage(reason, 'Sharing could not be removed.')))
+                }}
+                className="min-h-11 w-full rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]"
+              >
+                Stop sharing
+              </button>
             </div>
           </li>
         ))}
       </ul>
+      {page < totalPages ? (
+        <div className="mt-4">
+          <PrimaryButton onClick={() => setPage((current) => current + 1)}>Next page</PrimaryButton>
+        </div>
+      ) : null}
     </Panel>
   )
 }
