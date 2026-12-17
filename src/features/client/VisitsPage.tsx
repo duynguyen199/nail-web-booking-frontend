@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
-import { acceptRescheduleRequest, cancelAppointment, declineRescheduleRequest, getSlots, listRescheduleRequests, rescheduleAppointment, uploadAppointmentReference, type RescheduleRequest, type SlotDay } from '../booking/api'
+import { acceptRescheduleRequest, cancelAppointment, checkInAppointment, declineRescheduleRequest, getSlots, laterDelayWaivesNotice, listRescheduleRequests, rescheduleAppointment, uploadAppointmentReference, type RescheduleRequest, type SlotDay } from '../booking/api'
 import { canChangeVisit, visitTabs, visitsInBucket, type VisitBucket } from '../booking/groups'
 import { StatusBadge } from '../booking/status'
 import { chosenSlot, slotConflict } from '../booking/submit'
@@ -117,9 +117,15 @@ export function VisitsPage() {
     setPending(true)
     setError(null)
     try {
-      if (decision === 'accept') await acceptRescheduleRequest(request.id)
-      else await declineRescheduleRequest(request.id)
-      await reload()
+      if (decision === 'accept') {
+        await acceptRescheduleRequest(request.id)
+        const rows = await reload()
+        const next = rows.find((visit) => visit.rescheduledFromId === request.appointmentId && visit.status === 'CONFIRMED')
+        if (next) navigate(`/client/appointments/${next.id}`)
+      } else {
+        await declineRescheduleRequest(request.id)
+        await reload()
+      }
     } catch (reason: unknown) {
       setError(authErrorMessage(reason, decision === 'accept' ? 'That time could not be accepted. The original appointment is unchanged.' : 'The request could not be declined.'))
     } finally {
@@ -127,12 +133,25 @@ export function VisitsPage() {
     }
   }
 
+  async function checkIn(visit: AppointmentVisit) {
+    setPending(true)
+    setError(null)
+    try {
+      await checkInAppointment(visit.id)
+      await reload()
+    } catch (reason: unknown) {
+      setError(authErrorMessage(reason, 'Check-in is not open for this visit right now.'))
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function cancel(visit: AppointmentVisit) {
-    const openRequest = requests.some((request) => request.appointmentId === visit.id && (request.status === 'PENDING' || request.status === 'ACCEPTED'))
+    const waived = requests.some((request) => request.appointmentId === visit.id && laterDelayWaivesNotice(request))
     const accepted = await confirm({
       title: 'Cancel this visit?',
-      body: openRequest
-        ? 'The technician asked to change this time, so the usual notice does not apply. The booked price and duration stay on the record.'
+      body: waived
+        ? 'The technician asked to start at least 10 minutes later, so the usual notice does not apply. The booked price and duration stay on the record.'
         : 'The booked price and duration stay on the record. A confirmed visit can only be cancelled before the studio notice window.',
       confirmLabel: 'Cancel visit',
     })
@@ -232,13 +251,21 @@ export function VisitsPage() {
                 <p className="mt-1 text-sm">{formatWhen(request.proposedStartAt, zone)}</p>
                 <p className="mt-1 text-sm text-[#6d5b55]">{request.reason}</p>
                 {request.personalizedMessage ? <p className="mt-1 text-sm">{request.personalizedMessage}</p> : null}
-                <p className="mt-2 text-sm text-[#6d5b55]">Your original time stays reserved until you accept. Declining keeps that time. You can also choose another time below, or cancel without the usual notice.</p>
+                <p className="mt-2 text-sm text-[#6d5b55]">
+                  Your original time stays reserved until you accept. Accepting books a new visit and keeps this one as the earlier record. Declining keeps the original time.
+                  {laterDelayWaivesNotice(request) ? ' You can cancel without the usual notice while this later start is still open.' : ' Cancelling still follows the studio notice window.'}
+                </p>
                 <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button type="button" disabled={pending} onClick={() => void answer(request, 'accept')} className="min-h-12 rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">Accept new time</button>
                   <button type="button" disabled={pending} onClick={() => void answer(request, 'decline')} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">Keep original time</button>
                 </div>
               </div>
             ))}
+            {selected.status === 'CONFIRMED' ? (
+              <button type="button" disabled={pending} onClick={() => void checkIn(selected)} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
+                Check in
+              </button>
+            ) : null}
             {canChangeVisit(selected.status) ? (
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button type="button" disabled={pending} onClick={() => void cancel(selected)} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">

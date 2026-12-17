@@ -135,6 +135,7 @@ export type AppointmentVisit = {
   price: number
   durationMinutes: number
   currency?: string
+  rescheduledFromId?: string | null
   tech?: { username?: string; email?: string }
   service?: {
     name?: string

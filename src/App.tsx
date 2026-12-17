@@ -21,6 +21,7 @@ const SavedPage = loadPage(() => import('./features/client/SavedPage'), 'SavedPa
 const InspirationPage = loadPage(() => import('./features/client/InspirationPage'), 'InspirationPage')
 const ProfilePage = loadPage(() => import('./features/client/ProfilePage'), 'ProfilePage')
 const VisitsPage = loadPage(() => import('./features/client/VisitsPage'), 'VisitsPage')
+const CheckInPage = loadPage(() => import('./features/client/CheckInPage'), 'CheckInPage')
 const BookPage = loadPage(() => import('./features/booking/BookPage'), 'BookPage')
 const OverviewPage = loadPage(() => import('./features/technician/OverviewPage'), 'OverviewPage')
 const TechnicianStudioPage = loadPage(() => import('./features/technician/StudioPage'), 'StudioPage')
@@ -46,6 +47,16 @@ function App() {
       <Route path={paths.home} element={<RoutePage page={HomePage} />} />
       <Route path="/studio/:slug/book/:designId" element={<RoutePage page={BookingReviewPage} />} />
       <Route path="/studio/:slug" element={<RoutePage page={StudioPage} />} />
+      <Route
+        path="/checkin/:appointmentId"
+        element={
+          <RequireAuth role="CLIENT">
+            <ClientLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<RoutePage page={CheckInPage} />} />
+      </Route>
       <Route path={paths.signIn} element={<RoutePage page={SignInPage} />} />
       <Route path={paths.register} element={<RoutePage page={RegisterPage} />} />
       <Route path={paths.verifyEmail} element={<RoutePage page={VerifyEmailPage} />} />

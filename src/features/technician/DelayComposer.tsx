@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AuthApiError, authErrorMessage } from '../auth/api'
-import { createRescheduleRequests, delayPresets, listRescheduleRequests, previewDelay, withdrawRescheduleRequest, type DelayPreviewRow, type RescheduleRequest } from '../booking/api'
+import { createRescheduleRequests, delayPresets, listRescheduleRequests, maxDelayMinutes, previewDelay, withdrawRescheduleRequest, type DelayPreviewRow, type RescheduleRequest } from '../booking/api'
 import { formatWhen } from '../booking/time'
 import { PrimaryButton } from './ui'
 import type { TechVisit } from './appointments'
@@ -31,6 +31,7 @@ export function DelayComposer({
   const [preview, setPreview] = useState<DelayPreviewRow[]>([])
   const [sending, setSending] = useState(false)
   const delay = custom.trim() === '' ? minutesLate : Number(custom)
+  const previewIds = choices.map((visit) => visit.id).join(',')
 
   useEffect(() => {
     let active = true
@@ -39,19 +40,22 @@ export function DelayComposer({
   }, [visits])
 
   useEffect(() => {
-    if (!Number.isInteger(delay) || delay === 0) return
+    const appointmentIds = previewIds ? previewIds.split(',') : []
+    if (!Number.isInteger(delay) || delay < 1 || delay > maxDelayMinutes || appointmentIds.length === 0) return
     let active = true
-    previewDelay(delay).then((result) => { if (active) setPreview(result.appointments) }).catch(() => { if (active) setPreview([]) })
+    previewDelay({ delayMinutes: delay, appointmentIds })
+      .then((result) => { if (active) setPreview(result.appointments) })
+      .catch(() => { if (active) setPreview([]) })
     return () => { active = false }
-  }, [delay, visits])
+  }, [delay, previewIds])
 
-  const blocked = picked.some((id) => preview.some((row) => row.appointmentId === id && !row.available))
+  const blocked = picked.some((id) => preview.some((row) => row.appointmentId === id && (!row.eligible || !row.available)))
   const mine = requests.filter((request) => choices.some((visit) => visit.id === request.appointmentId))
 
   async function send() {
     if (sending) return
-    if (!Number.isInteger(delay) || delay === 0 || picked.length === 0 || reason.trim().length === 0 || blocked) {
-      onError('Choose at least one visit, a delay, and a reason.')
+    if (!Number.isInteger(delay) || delay < 1 || delay > maxDelayMinutes || picked.length === 0 || reason.trim().length === 0 || blocked) {
+      onError('Choose at least one visit, a delay from 1 to 720 minutes, and a reason.')
       return
     }
     setSending(true)
@@ -89,9 +93,11 @@ export function DelayComposer({
       <p className="mt-1 text-sm text-[#6d5b55]">Each client keeps the original time until they accept. Confirmed visits are not moved automatically.</p>
       {focusId ? (
         <p className="mt-2 text-sm text-[#6d5b55]">
-          {preview.find((row) => row.appointmentId === focusId)?.available
-            ? `Proposed ${formatWhen(preview.find((row) => row.appointmentId === focusId)?.proposedStartAt || '', zone)}`
-            : preview.find((row) => row.appointmentId === focusId)?.unavailableReason || 'Checking that time.'}
+          {(() => {
+            const row = preview.find((item) => item.appointmentId === focusId)
+            if (row && row.eligible && row.available) return `Proposed ${formatWhen(row.proposedStartAt, zone)}`
+            return row?.unavailableReason || 'Checking that time.'
+          })()}
         </p>
       ) : null}
       {!focusId ? (
@@ -110,7 +116,7 @@ export function DelayComposer({
                   <span>
                     {visit.client?.username || 'Client'} · {formatWhen(visit.startAt, zone)}
                     {row?.proposedStartAt ? <span className="block text-[#6d5b55]">Proposed {formatWhen(row.proposedStartAt, zone)}</span> : null}
-                    {row && !row.available ? <span className="block text-[#6e2c3a]">{row.unavailableReason || 'That time is not open.'}</span> : null}
+                    {row && (!row.eligible || !row.available) ? <span className="block text-[#6e2c3a]">{row.unavailableReason || 'That time is not open.'}</span> : null}
                   </span>
                 </label>
               </li>

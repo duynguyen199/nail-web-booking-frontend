@@ -74,6 +74,8 @@ export function uploadAppointmentReference(appointmentId: string, file: File, on
 }
 
 export const delayPresets = [10, 15, 30, 45, 60]
+export const maxDelayMinutes = 720
+export const delayWaiverMinutes = 10
 
 export type RescheduleRequest = {
   id: string
@@ -91,44 +93,96 @@ export type RescheduleRequest = {
   createdAt: string
   respondedAt: string | null
   expiresAt: string
-  client?: { username?: string }
-  technician?: { username?: string }
+  appointment?: {
+    serviceName: string
+    price: number
+    durationMinutes: number
+    currency: string
+    status: string
+    portfolioImageId: string | null
+    bufferMinutes: number
+  }
 }
 
 export type DelayPreviewRow = {
   appointmentId: string
-  proposedStartAt: string | null
-  proposedEndAt: string | null
+  clientId: string
+  clientUsername: string
+  serviceName: string
+  price: number
+  durationMinutes: number
+  currency: string
+  originalStartAt: string
+  originalEndAt: string
+  proposedStartAt: string
+  proposedEndAt: string
+  delayMinutes: number
+  eligible: boolean
   available: boolean
   unavailableReason: string | null
 }
 
-export function previewDelay(delayMinutes: number): Promise<{ delayMinutes: number; appointments: DelayPreviewRow[] }> {
-  return authorizedJson('GET', `/appointment/reschedule-requests/preview?delayMinutes=${encodeURIComponent(String(delayMinutes))}`)
-}
-
-export function listRescheduleRequests(): Promise<RescheduleRequest[]> {
-  return authorizedJson<RescheduleRequest[]>('GET', '/appointment/reschedule-requests')
-}
-
-export function createRescheduleRequests(input: {
+export type RescheduleDraft = {
   appointmentIds: string[]
   delayMinutes?: number
   proposedStartAt?: string
   reason: string
   personalizedMessage?: string
-}): Promise<RescheduleRequest[]> {
-  return authorizedJson<RescheduleRequest[]>('POST', '/appointment/reschedule-requests', input)
+}
+
+export function rescheduleRequestBody(input: RescheduleDraft): Record<string, unknown> {
+  const note = input.personalizedMessage?.trim()
+  if (input.proposedStartAt) {
+    return {
+      proposals: input.appointmentIds.map((appointmentId) => ({
+        appointmentId,
+        proposedStartAt: input.proposedStartAt,
+        reason: input.reason,
+        ...(note ? { personalizedMessage: note } : {}),
+      })),
+    }
+  }
+  return {
+    appointmentIds: input.appointmentIds,
+    delayMinutes: input.delayMinutes,
+    reason: input.reason,
+    ...(note ? { personalizedMessage: note } : {}),
+  }
+}
+
+export function previewDelay(input: {
+  delayMinutes?: number
+  appointmentIds?: string[]
+  proposedStartAt?: string
+}): Promise<{ appointments: DelayPreviewRow[] }> {
+  return authorizedJson('POST', '/appointment-reschedule/preview', input)
+}
+
+export function listRescheduleRequests(status?: string): Promise<RescheduleRequest[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : ''
+  return authorizedJson<RescheduleRequest[]>('GET', `/appointment-reschedule${query}`)
+}
+
+export function createRescheduleRequests(input: RescheduleDraft): Promise<RescheduleRequest[]> {
+  return authorizedJson<RescheduleRequest[]>('POST', '/appointment-reschedule', rescheduleRequestBody(input))
 }
 
 export function acceptRescheduleRequest(id: string): Promise<RescheduleRequest> {
-  return authorizedJson<RescheduleRequest>('POST', `/appointment/reschedule-requests/${encodeURIComponent(id)}/accept`)
+  return authorizedJson<RescheduleRequest>('POST', `/appointment-reschedule/${encodeURIComponent(id)}/accept`)
 }
 
 export function declineRescheduleRequest(id: string): Promise<RescheduleRequest> {
-  return authorizedJson<RescheduleRequest>('POST', `/appointment/reschedule-requests/${encodeURIComponent(id)}/decline`)
+  return authorizedJson<RescheduleRequest>('POST', `/appointment-reschedule/${encodeURIComponent(id)}/decline`)
 }
 
 export function withdrawRescheduleRequest(id: string): Promise<RescheduleRequest> {
-  return authorizedJson<RescheduleRequest>('POST', `/appointment/reschedule-requests/${encodeURIComponent(id)}/withdraw`)
+  return authorizedJson<RescheduleRequest>('POST', `/appointment-reschedule/${encodeURIComponent(id)}/withdraw`)
+}
+
+export function checkInAppointment(id: string): Promise<{ message: string; status: string }> {
+  return authorizedJson('POST', `/appointment/${encodeURIComponent(id)}/checkin`)
+}
+
+export function laterDelayWaivesNotice(request: Pick<RescheduleRequest, 'status' | 'delayMinutes'>): boolean {
+  return request.status === 'PENDING' && request.delayMinutes >= delayWaiverMinutes
 }
