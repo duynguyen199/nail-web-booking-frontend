@@ -158,6 +158,10 @@ export function previewDelay(input: {
   return authorizedJson('POST', '/appointment-reschedule/preview', input)
 }
 
+export function previewProposedTime(appointmentId: string, proposedStartAt: string): Promise<{ appointments: DelayPreviewRow[] }> {
+  return previewDelay({ appointmentIds: [appointmentId], proposedStartAt })
+}
+
 export function listRescheduleRequests(status?: string): Promise<RescheduleRequest[]> {
   const query = status ? `?status=${encodeURIComponent(status)}` : ''
   return authorizedJson<RescheduleRequest[]>('GET', `/appointment-reschedule${query}`)
@@ -165,6 +169,18 @@ export function listRescheduleRequests(status?: string): Promise<RescheduleReque
 
 export function createRescheduleRequests(input: RescheduleDraft): Promise<RescheduleRequest[]> {
   return authorizedJson<RescheduleRequest[]>('POST', '/appointment-reschedule', rescheduleRequestBody(input))
+}
+
+export function createProposedTime(input: {
+  appointmentId: string
+  proposedStartAt: string
+  reason: string
+}): Promise<RescheduleRequest[]> {
+  return createRescheduleRequests({
+    appointmentIds: [input.appointmentId],
+    proposedStartAt: input.proposedStartAt,
+    reason: input.reason,
+  })
 }
 
 export function acceptRescheduleRequest(id: string): Promise<RescheduleRequest> {

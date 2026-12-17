@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AuthApiError, authErrorMessage } from '../auth/api'
-import { createRescheduleRequests, getSlots } from '../booking/api'
+import { createProposedTime, getSlots } from '../booking/api'
 import { visitBucket, type VisitBucket } from '../booking/groups'
 import { StatusBadge } from '../booking/status'
 import { chosenSlot } from '../booking/submit'
@@ -21,6 +21,8 @@ import { bookingSummary, createActionGate, revenueNote, staleUpdate, techActions
 import { DelayComposer } from './DelayComposer'
 import { listMyDesigns } from './api'
 import { getMyTechnician } from './api'
+import { useAuth } from '../auth/context'
+import { connectNotifications } from '../reschedule/live'
 import { Alert, Notice, Panel, PrimaryButton } from './ui'
 import type { PortfolioDesign } from './types'
 
@@ -37,6 +39,7 @@ const groups: Array<{ id: VisitBucket | 'today'; label: string }> = [
 ]
 
 export function OverviewPage() {
+  const { user } = useAuth()
   const { appointmentId = '' } = useParams()
   const navigate = useNavigate()
   const confirm = useConfirm()
@@ -66,6 +69,16 @@ export function OverviewPage() {
     setDate((current) => current || todayInZone(nextZone))
     return rows
   }
+
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+
+  useEffect(() => {
+    if (!user?.id) return
+    return connectNotifications(user.id, () => {
+      void reloadRef.current()
+    })
+  }, [user?.id])
 
   useEffect(() => {
     let active = true
@@ -221,8 +234,8 @@ export function OverviewPage() {
                 <div className="mt-3">
                   <PrimaryButton pending={pending || !startAt} onClick={() => void run(async () => {
                     if (selected.status === 'CONFIRMED') {
-                      await createRescheduleRequests({
-                        appointmentIds: [selected.id],
+                      await createProposedTime({
+                        appointmentId: selected.id,
                         proposedStartAt: startAt,
                         reason: 'A different time works better.',
                       })
@@ -272,7 +285,7 @@ export function OverviewPage() {
       {loading ? <div className="mt-4 h-24 animate-pulse rounded-3xl bg-[#f4e4e6]" /> : null}
       {!loading && visible.length === 0 && !error ? <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm text-[#6d5b55]">Nothing in this group.</p> : null}
       {!appointmentId && (group === 'today' || group === 'upcoming') ? (
-        <DelayComposer visits={visible} zone={zone} pending={pending} onDone={async () => { await reload() }} onError={setError} />
+        <DelayComposer visits={visits} zone={zone} pending={pending} onDone={async () => { await reload() }} onError={setError} />
       ) : null}
       <ul className="mt-4 grid grid-cols-1 gap-3">
         {visible.map((visit) => (

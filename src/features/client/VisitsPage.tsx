@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
-import { acceptRescheduleRequest, cancelAppointment, checkInAppointment, declineRescheduleRequest, getSlots, laterDelayWaivesNotice, listRescheduleRequests, rescheduleAppointment, uploadAppointmentReference, type RescheduleRequest, type SlotDay } from '../booking/api'
+import { useAuth } from '../auth/context'
+import { acceptRescheduleRequest, cancelAppointment, checkInAppointment, declineRescheduleRequest, getSlots, listRescheduleRequests, rescheduleAppointment, uploadAppointmentReference, type RescheduleRequest, type SlotDay } from '../booking/api'
 import { canChangeVisit, visitTabs, visitsInBucket, type VisitBucket } from '../booking/groups'
 import { StatusBadge } from '../booking/status'
 import { chosenSlot, slotConflict } from '../booking/submit'
 import { formatTime, formatWhen, shiftDate, slotSample, todayInZone, zoneCaption } from '../booking/time'
 import { useConfirm } from '../confirmContext'
+import { connectNotifications } from '../reschedule/live'
+import { ReferencePhoto } from '../reschedule/ReferencePhoto'
+import { acceptanceState, countdown, requestStatusLabel, waiverMessage } from '../reschedule/rules'
+import { useNow } from '../reschedule/useNow'
 import { imageThumbnail, listAppointments, listTechnicians } from './api'
 import { minutes, money } from './format'
 import { Alert, Panel, PrimaryButton, ProgressBar } from './ui'
@@ -18,6 +23,8 @@ type StudioFacts = {
 }
 
 export function VisitsPage() {
+  const { user } = useAuth()
+  const now = useNow()
   const { appointmentId = '' } = useParams()
   const navigate = useNavigate()
   const confirm = useConfirm()
@@ -47,6 +54,16 @@ export function VisitsPage() {
     setRequests(pendingRequests)
     return sorted
   }
+
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+
+  useEffect(() => {
+    if (!user?.id) return
+    return connectNotifications(user.id, () => {
+      void reloadRef.current()
+    })
+  }, [user?.id])
 
   useEffect(() => {
     let active = true
@@ -147,11 +164,22 @@ export function VisitsPage() {
   }
 
   async function cancel(visit: AppointmentVisit) {
-    const waived = requests.some((request) => request.appointmentId === visit.id && laterDelayWaivesNotice(request))
+    const waiver = requests
+      .map((request) =>
+        request.appointmentId === visit.id
+          ? waiverMessage({
+              delayMinutes: request.delayMinutes,
+              requestStatus: request.status,
+              expiresAt: request.expiresAt,
+              now,
+            })
+          : null,
+      )
+      .find((message) => message)
     const accepted = await confirm({
       title: 'Cancel this visit?',
-      body: waived
-        ? 'The technician asked to start at least 10 minutes later, so the usual notice does not apply. The booked price and duration stay on the record.'
+      body: waiver
+        ? `${waiver} The booked price and duration stay on the record.`
         : 'The booked price and duration stay on the record. A confirmed visit can only be cancelled before the studio notice window.',
       confirmLabel: 'Cancel visit',
     })
@@ -245,22 +273,51 @@ export function VisitsPage() {
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { void addReference(event.target.files?.[0]); event.target.value = '' }} />
             </label>
             <ProgressBar ratio={uploadRatio} />
-            {requests.filter((request) => request.appointmentId === selected.id && request.status === 'PENDING').map((request) => (
-              <div key={request.id} className="mt-4 rounded-3xl bg-[#f4e4e6] px-4 py-4">
-                <h3 className="text-base font-bold">New time waiting for you</h3>
-                <p className="mt-1 text-sm">{formatWhen(request.proposedStartAt, zone)}</p>
-                <p className="mt-1 text-sm text-[#6d5b55]">{request.reason}</p>
-                {request.personalizedMessage ? <p className="mt-1 text-sm">{request.personalizedMessage}</p> : null}
-                <p className="mt-2 text-sm text-[#6d5b55]">
-                  Your original time stays reserved until you accept. Accepting books a new visit and keeps this one as the earlier record. Declining keeps the original time.
-                  {laterDelayWaivesNotice(request) ? ' You can cancel without the usual notice while this later start is still open.' : ' Cancelling still follows the studio notice window.'}
-                </p>
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button type="button" disabled={pending} onClick={() => void answer(request, 'accept')} className="min-h-12 rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">Accept new time</button>
-                  <button type="button" disabled={pending} onClick={() => void answer(request, 'decline')} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">Keep original time</button>
+            <ReferencePhoto designId={selected.portfolioImageId} techId={selected.techId} />
+            {requests.filter((request) => request.appointmentId === selected.id).map((request) => {
+              const decision = acceptanceState({
+                requestStatus: request.status,
+                appointmentStatus: request.appointment?.status || selected.status,
+                proposedStartAt: request.proposedStartAt,
+                expiresAt: request.expiresAt,
+                delayMinutes: request.delayMinutes,
+                originalEndAt: request.originalEndAt,
+                now,
+              })
+              const clock = countdown(request.expiresAt, now)
+              const shown = request.status === 'PENDING' && clock.expired ? 'EXPIRED' : request.status
+              const waiver = waiverMessage({
+                delayMinutes: request.delayMinutes,
+                requestStatus: request.status,
+                expiresAt: request.expiresAt,
+                now,
+              })
+              return (
+                <div key={request.id} className="mt-4 rounded-3xl bg-[#f4e4e6] px-4 py-4">
+                  <h3 className="text-base font-bold">{!decision.open && request.status === 'PENDING' ? decision.reason : requestStatusLabel(shown)}</h3>
+                  <p className="mt-1 text-sm">Original {formatWhen(request.originalStartAt, zone)}</p>
+                  <p className="text-sm">Proposed {formatWhen(request.proposedStartAt, zone)}</p>
+                  <p className="mt-1 text-sm text-[#6d5b55]">
+                    {request.appointment?.serviceName || selected.serviceName} · {money(request.appointment?.price ?? selected.price)} · {minutes(request.appointment?.durationMinutes ?? selected.durationMinutes)}
+                  </p>
+                  {request.status === 'PENDING' && !clock.expired ? (
+                    <p className="mt-2 text-sm" aria-live="polite">{`Expires in ${clock.label}`}</p>
+                  ) : null}
+                  {request.reason ? <p className="mt-1 text-sm text-[#6d5b55]">{request.reason}</p> : null}
+                  {request.personalizedMessage ? <p className="mt-1 text-sm">{request.personalizedMessage}</p> : null}
+                  {waiver ? <p className="mt-2 text-sm text-[#6d5b55]">{waiver}</p> : null}
+                  {decision.open ? (
+                    <>
+                      <p className="mt-2 text-sm text-[#6d5b55]">Your original time stays reserved until you accept. Accepting books a new visit and keeps this one as the earlier record. Declining keeps the original time. You can also choose another time below.</p>
+                      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <button type="button" disabled={pending} onClick={() => void answer(request, 'accept')} className="min-h-12 rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">Accept new time</button>
+                        <button type="button" disabled={pending} onClick={() => void answer(request, 'decline')} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">Keep original time</button>
+                      </div>
+                    </>
+                  ) : null}
                 </div>
-              </div>
-            ))}
+              )
+            })}
             {selected.status === 'CONFIRMED' ? (
               <button type="button" disabled={pending} onClick={() => void checkIn(selected)} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
                 Check in
@@ -337,6 +394,11 @@ export function VisitsPage() {
               <p className="text-sm text-[#6d5b55]">{studioLabel(visit, studios[visit.techId])}</p>
               <p className="mt-2 text-sm">{studios[visit.techId] ? formatWhen(visit.startAt, studios[visit.techId].timeZone) : 'Loading studio time…'}</p>
               <p className="text-sm">{money(visit.price)} · {minutes(visit.durationMinutes)}</p>
+              {requests.some((request) => request.appointmentId === visit.id) ? (
+                <p className="mt-2 text-sm font-semibold text-[#6e2c3a]">
+                  {requestStatusLabel(requests.find((request) => request.appointmentId === visit.id)?.status || '')}
+                </p>
+              ) : null}
             </Link>
           </li>
         ))}
