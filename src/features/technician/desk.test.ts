@@ -39,7 +39,7 @@ describe('technician desk', () => {
 
   it('allows only the transitions a technician can make', () => {
     expect(techActions('PENDING')).toMatchObject({ accept: true, decline: true, complete: false, checkIn: false })
-    expect(techActions('CONFIRMED')).toMatchObject({ accept: false, complete: true, cancel: true, reschedule: true, checkIn: false })
+    expect(techActions('CONFIRMED')).toMatchObject({ accept: false, complete: true, cancel: true, reschedule: false, propose: true, checkIn: false })
     expect(techActions('CHECKED_IN')).toMatchObject({ complete: true, cancel: false, checkIn: false })
     expect(techActions('COMPLETED').complete).toBe(false)
     expect(techActions('NO_SHOW').cancel).toBe(false)

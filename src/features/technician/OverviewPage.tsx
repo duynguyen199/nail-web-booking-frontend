@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AuthApiError, authErrorMessage } from '../auth/api'
-import { getSlots } from '../booking/api'
+import { createRescheduleRequests, getSlots } from '../booking/api'
 import { visitBucket, type VisitBucket } from '../booking/groups'
 import { StatusBadge } from '../booking/status'
 import { chosenSlot } from '../booking/submit'
@@ -18,6 +18,7 @@ import {
   type TechVisit,
 } from './appointments'
 import { bookingSummary, createActionGate, revenueNote, staleUpdate, techActions, visitsOnDate, weeklySummary } from './desk'
+import { DelayComposer } from './DelayComposer'
 import { listMyDesigns } from './api'
 import { getMyTechnician } from './api'
 import { Alert, Notice, Panel, PrimaryButton } from './ui'
@@ -180,9 +181,9 @@ export function OverviewPage() {
                   Cancel visit
                 </button>
               ) : null}
-              {actions.reschedule ? (
+              {actions.reschedule || actions.propose ? (
                 <button type="button" onClick={() => setMoving((current) => !current)} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
-                  {moving ? 'Close times' : 'Reschedule'}
+                  {moving ? 'Close times' : actions.propose ? 'Propose another time' : 'Reschedule'}
                 </button>
               ) : null}
               {actions.complete ? (
@@ -219,15 +220,28 @@ export function OverviewPage() {
                 </ul>
                 <div className="mt-3">
                   <PrimaryButton pending={pending || !startAt} onClick={() => void run(async () => {
+                    if (selected.status === 'CONFIRMED') {
+                      await createRescheduleRequests({
+                        appointmentIds: [selected.id],
+                        proposedStartAt: startAt,
+                        reason: 'A different time works better.',
+                      })
+                      setMoving(false)
+                      await reload()
+                      return
+                    }
                     const created = await rescheduleTechAppointment(selected.id, startAt)
                     await reload()
                     setMoving(false)
                     navigate(`/technician/appointments/${created.id}`)
                   })}>
-                    {pending ? 'Saving…' : 'Request new time'}
+                    {pending ? 'Saving…' : selected.status === 'CONFIRMED' ? 'Send for approval' : 'Request new time'}
                   </PrimaryButton>
                 </div>
               </div>
+            ) : null}
+            {actions.propose ? (
+              <DelayComposer visits={[selected]} zone={zone} focusId={selected.id} pending={pending} onDone={async () => { await reload() }} onError={setError} />
             ) : null}
           </div>
         ) : null}
@@ -257,6 +271,9 @@ export function OverviewPage() {
       </div>
       {loading ? <div className="mt-4 h-24 animate-pulse rounded-3xl bg-[#f4e4e6]" /> : null}
       {!loading && visible.length === 0 && !error ? <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm text-[#6d5b55]">Nothing in this group.</p> : null}
+      {!appointmentId && (group === 'today' || group === 'upcoming') ? (
+        <DelayComposer visits={visible} zone={zone} pending={pending} onDone={async () => { await reload() }} onError={setError} />
+      ) : null}
       <ul className="mt-4 grid grid-cols-1 gap-3">
         {visible.map((visit) => (
           <li key={visit.id}>
