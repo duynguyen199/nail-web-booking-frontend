@@ -23,7 +23,7 @@ export function homePath(role: UserRole): string {
 }
 
 export function afterSignIn(role: UserRole, from: unknown): string {
-  if (role === 'CLIENT' && typeof from === 'string' && from.startsWith('/client/') && !from.startsWith('//')) {
+  if (role === 'CLIENT' && typeof from === 'string' && !from.startsWith('//') && (from.startsWith('/client/') || from.startsWith('/checkin/'))) {
     return from
   }
   return homePath(role)

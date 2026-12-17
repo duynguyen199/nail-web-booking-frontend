@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
-import { cancelAppointment, getSlots, rescheduleAppointment, uploadAppointmentReference, type SlotDay } from '../booking/api'
+import { acceptRescheduleRequest, cancelAppointment, checkInAppointment, declineRescheduleRequest, getSlots, laterDelayWaivesNotice, listRescheduleRequests, rescheduleAppointment, uploadAppointmentReference, type RescheduleRequest, type SlotDay } from '../booking/api'
 import { canChangeVisit, visitTabs, visitsInBucket, type VisitBucket } from '../booking/groups'
 import { StatusBadge } from '../booking/status'
 import { chosenSlot, slotConflict } from '../booking/submit'
@@ -35,11 +35,17 @@ export function VisitsPage() {
   const [uploadRatio, setUploadRatio] = useState<number | null>(null)
   const [studios, setStudios] = useState<Record<string, StudioFacts>>({})
   const [slotNonce, setSlotNonce] = useState(0)
+  const [requests, setRequests] = useState<RescheduleRequest[]>([])
 
   async function reload() {
-    const rows = [...(await listAppointments())].sort((a, b) => a.startAt.localeCompare(b.startAt))
-    setVisits(rows)
-    return rows
+    const [rows, pendingRequests] = await Promise.all([
+      listAppointments(),
+      listRescheduleRequests().catch(() => []),
+    ])
+    const sorted = [...rows].sort((a, b) => a.startAt.localeCompare(b.startAt))
+    setVisits(sorted)
+    setRequests(pendingRequests)
+    return sorted
   }
 
   useEffect(() => {
@@ -107,10 +113,46 @@ export function VisitsPage() {
     }
   }, [moving, selected, date, slotNonce])
 
+  async function answer(request: RescheduleRequest, decision: 'accept' | 'decline') {
+    setPending(true)
+    setError(null)
+    try {
+      if (decision === 'accept') {
+        await acceptRescheduleRequest(request.id)
+        const rows = await reload()
+        const next = rows.find((visit) => visit.rescheduledFromId === request.appointmentId && visit.status === 'CONFIRMED')
+        if (next) navigate(`/client/appointments/${next.id}`)
+      } else {
+        await declineRescheduleRequest(request.id)
+        await reload()
+      }
+    } catch (reason: unknown) {
+      setError(authErrorMessage(reason, decision === 'accept' ? 'That time could not be accepted. The original appointment is unchanged.' : 'The request could not be declined.'))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  async function checkIn(visit: AppointmentVisit) {
+    setPending(true)
+    setError(null)
+    try {
+      await checkInAppointment(visit.id)
+      await reload()
+    } catch (reason: unknown) {
+      setError(authErrorMessage(reason, 'Check-in is not open for this visit right now.'))
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function cancel(visit: AppointmentVisit) {
+    const waived = requests.some((request) => request.appointmentId === visit.id && laterDelayWaivesNotice(request))
     const accepted = await confirm({
       title: 'Cancel this visit?',
-      body: 'The booked price and duration stay on the record. A confirmed visit can only be cancelled before the studio notice window.',
+      body: waived
+        ? 'The technician asked to start at least 10 minutes later, so the usual notice does not apply. The booked price and duration stay on the record.'
+        : 'The booked price and duration stay on the record. A confirmed visit can only be cancelled before the studio notice window.',
       confirmLabel: 'Cancel visit',
     })
     if (!accepted) return
@@ -203,6 +245,27 @@ export function VisitsPage() {
               <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { void addReference(event.target.files?.[0]); event.target.value = '' }} />
             </label>
             <ProgressBar ratio={uploadRatio} />
+            {requests.filter((request) => request.appointmentId === selected.id && request.status === 'PENDING').map((request) => (
+              <div key={request.id} className="mt-4 rounded-3xl bg-[#f4e4e6] px-4 py-4">
+                <h3 className="text-base font-bold">New time waiting for you</h3>
+                <p className="mt-1 text-sm">{formatWhen(request.proposedStartAt, zone)}</p>
+                <p className="mt-1 text-sm text-[#6d5b55]">{request.reason}</p>
+                {request.personalizedMessage ? <p className="mt-1 text-sm">{request.personalizedMessage}</p> : null}
+                <p className="mt-2 text-sm text-[#6d5b55]">
+                  Your original time stays reserved until you accept. Accepting books a new visit and keeps this one as the earlier record. Declining keeps the original time.
+                  {laterDelayWaivesNotice(request) ? ' You can cancel without the usual notice while this later start is still open.' : ' Cancelling still follows the studio notice window.'}
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button type="button" disabled={pending} onClick={() => void answer(request, 'accept')} className="min-h-12 rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">Accept new time</button>
+                  <button type="button" disabled={pending} onClick={() => void answer(request, 'decline')} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">Keep original time</button>
+                </div>
+              </div>
+            ))}
+            {selected.status === 'CONFIRMED' ? (
+              <button type="button" disabled={pending} onClick={() => void checkIn(selected)} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
+                Check in
+              </button>
+            ) : null}
             {canChangeVisit(selected.status) ? (
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button type="button" disabled={pending} onClick={() => void cancel(selected)} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">

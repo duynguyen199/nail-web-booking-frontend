@@ -39,7 +39,8 @@ export function techActions(status: string) {
     decline: status === 'PENDING',
     complete: status === 'CONFIRMED' || status === 'CHECKED_IN',
     cancel: status === 'PENDING' || status === 'CONFIRMED',
-    reschedule: status === 'PENDING' || status === 'CONFIRMED',
+    reschedule: status === 'PENDING',
+    propose: status === 'CONFIRMED',
     checkIn: false,
   }
 }
