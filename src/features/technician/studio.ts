@@ -1,3 +1,4 @@
+import { readSchedule } from './schedule'
 import type { TechnicianStatus, Weekday } from './types'
 import { WEEKDAYS } from './types'
 
@@ -51,14 +52,7 @@ function hourLabel(source: unknown, day: Weekday): string {
 }
 
 export function readHours(value: unknown): Record<Weekday, string> {
-  const hours = emptyHours()
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return hours
-  const record = value as Record<string, unknown>
-  for (const day of WEEKDAYS) {
-    const slots = record[day]
-    if (Array.isArray(slots) && typeof slots[0] === 'string') hours[day] = slots[0]
-  }
-  return hours
+  return readSchedule(value).hours
 }
 
 export function emptyHours(): Record<Weekday, string> {

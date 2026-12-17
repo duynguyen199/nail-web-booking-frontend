@@ -78,6 +78,7 @@ function App() {
         }
       >
         <Route index element={<RoutePage page={OverviewPage} />} />
+        <Route path="appointments/:appointmentId" element={<RoutePage page={OverviewPage} />} />
         <Route path="studio" element={<RoutePage page={TechnicianStudioPage} />} />
         <Route path="portfolio" element={<RoutePage page={LooksPage} />} />
         <Route path="shared" element={<RoutePage page={SharedPage} />} />

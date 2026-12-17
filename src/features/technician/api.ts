@@ -25,7 +25,7 @@ export type StudioInput = {
     website: string | null
   }
   bufferMinutes: number
-  workingHours: Record<string, string[]>
+  workingHours: Record<string, unknown>
 }
 
 export function getMyTechnician(): Promise<TechnicianProfile> {
