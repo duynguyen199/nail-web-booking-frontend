@@ -55,13 +55,19 @@ export function SavedPage() {
           <li key={design.id} className="overflow-hidden rounded-3xl bg-[#fffaf7]">
             <img src={design.url} alt="" className="aspect-square w-full object-cover" />
             <div className="px-3 py-3">
+              <Link
+                to={`/client/book?tech=${encodeURIComponent(design.techId)}&design=${encodeURIComponent(design.id)}`}
+                className="flex min-h-11 items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea]"
+              >
+                Book this look
+              </Link>
               <button
                 type="button"
                 disabled={busyId === design.id}
                 onClick={() => {
                   void unsave(design.id)
                 }}
-                className="min-h-11 w-full rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60"
+                className="mt-2 min-h-11 w-full rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60"
               >
                 {busyId === design.id ? 'Removing…' : 'Remove'}
               </button>

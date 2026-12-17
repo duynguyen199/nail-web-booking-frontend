@@ -30,6 +30,7 @@ import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage'
 import { SignInPage } from './features/auth/pages/SignInPage'
 import { VerifyEmailPage } from './features/auth/pages/VerifyEmailPage'
 import { AuthCard, AuthShell, SessionLoading } from './features/auth/ui'
+import { BookPage } from './features/booking/BookPage'
 import BookingReviewPage from './features/studio/BookingReviewPage'
 import StudioPage from './features/studio/StudioPage'
 
@@ -59,7 +60,9 @@ function App() {
         <Route path="technicians/:techUserId" element={<DesignsPage />} />
         <Route path="saved" element={<SavedPage />} />
         <Route path="inspiration" element={<InspirationPage />} />
+        <Route path="book" element={<BookPage />} />
         <Route path="appointments" element={<VisitsPage />} />
+        <Route path="appointments/:appointmentId" element={<VisitsPage />} />
         <Route path="visits" element={<Navigate to="/client/appointments" replace />} />
         <Route path="profile" element={<ProfilePage />} />
       </Route>

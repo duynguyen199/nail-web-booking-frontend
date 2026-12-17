@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { authErrorMessage } from '../api'
 import { useAuth } from '../context'
 import { homePath, paths } from '../config'
@@ -10,6 +10,7 @@ import { AuthCard, AuthShell, FormAlert, SessionLoading, SubmitButton, SuccessNo
 
 export function RequireAuth({ role, children }: { role?: UserRole; children: ReactNode }) {
   const { status, user, notice, retrySession } = useAuth()
+  const location = useLocation()
   const [retrying, setRetrying] = useState(false)
 
   if (status === 'loading' || retrying) return <SessionLoading />
@@ -31,7 +32,7 @@ export function RequireAuth({ role, children }: { role?: UserRole; children: Rea
       </AuthShell>
     )
   }
-  if (!user) return <Navigate to={paths.signIn} replace />
+  if (!user) return <Navigate to={paths.signIn} replace state={{ from: `${location.pathname}${location.search}` }} />
   if (role && user.role !== role) return <Navigate to={homePath(user.role)} replace />
   return children
 }

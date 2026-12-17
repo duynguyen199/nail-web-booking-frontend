@@ -1,30 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
 import { errorMessage, isStudioNotFound, useStudio } from './api'
-import { formatDuration, formatPrice, pricedDesign } from './format'
 import { StudioShell } from './Shell'
 
 export default function BookingReviewPage() {
   const { slug = '', designId = '' } = useParams()
   const studioQuery = useStudio(slug)
-  const [trackedDesign, setTrackedDesign] = useState(designId)
-  const [imageFailed, setImageFailed] = useState(false)
-
-  if (trackedDesign !== designId) {
-    setTrackedDesign(designId)
-    setImageFailed(false)
-  }
-
-  const username = studioQuery.data?.profile.user.username
-
-  useEffect(() => {
-    if (!username) return
-    const previous = document.title
-    document.title = `${username} · Booking review`
-    return () => {
-      document.title = previous
-    }
-  }, [username])
 
   if (studioQuery.isPending) {
     return (
@@ -47,89 +27,6 @@ export default function BookingReviewPage() {
     )
   }
 
-  const { profile, photos } = studioQuery.data
-  const design = photos.find((photo) => photo.id === designId)
-  const priced = design ? pricedDesign(design) : null
-
-  if (!design) {
-    return (
-      <StudioShell>
-        <BackLink slug={slug} />
-        <h1 className="mt-6 text-3xl font-bold">Design unavailable</h1>
-        <p className="mt-3 text-[#6d564b]">That design is no longer in this studio.</p>
-      </StudioShell>
-    )
-  }
-
-  return (
-    <StudioShell>
-      <div data-testid="booking-review">
-        <BackLink slug={slug} />
-        <p className="mt-6 text-sm font-bold tracking-wide text-[#8a6a5a]">Booking review</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">Selected design</h1>
-        <p className="mt-2 text-[#6d564b]">{profile.user.username}</p>
-        {studioQuery.data.sample ? (
-          <p className="mt-2 text-sm font-semibold text-[#8a6a5a]">Sample designs</p>
-        ) : null}
-
-        <div className="mt-5 overflow-hidden rounded-3xl bg-[#eadfd4]">
-          {design.url && !imageFailed ? (
-            <img
-              src={design.url}
-              alt="Selected nail design"
-              className="aspect-[4/5] w-full object-cover"
-              onError={() => setImageFailed(true)}
-            />
-          ) : (
-            <div className="flex aspect-[4/5] items-center justify-center px-6 text-center font-semibold text-[#6d564b]">
-              Photo unavailable
-            </div>
-          )}
-        </div>
-
-        {priced ? (
-          <dl className="mt-6 space-y-4 rounded-3xl bg-white p-5">
-            <div>
-              <dt className="text-sm font-bold text-[#8a6a5a]">Service</dt>
-              <dd className="mt-1 text-lg font-bold" data-testid="review-service">
-                {priced.serviceName}
-              </dd>
-              {priced.description ? (
-                <dd className="mt-1 text-sm leading-relaxed text-[#6d564b]">{priced.description}</dd>
-              ) : null}
-            </div>
-            <div>
-              <dt className="text-sm font-bold text-[#8a6a5a]">Price</dt>
-              <dd className="mt-1 text-lg font-bold" data-testid="review-price">
-                {formatPrice(priced.price)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm font-bold text-[#8a6a5a]">Duration</dt>
-              <dd className="mt-1 text-lg font-bold" data-testid="review-duration">
-                {formatDuration(priced.durationMinutes)}
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <div className="mt-6 rounded-3xl bg-white p-5">
-            <p className="text-lg font-bold" role="status" data-testid="request-quote">
-              Request a quote
-            </p>
-          </div>
-        )}
-      </div>
-    </StudioShell>
-  )
-}
-
-function BackLink({ slug }: { slug: string }) {
-  return (
-    <Link
-      to={`/studio/${encodeURIComponent(slug)}`}
-      className="text-sm font-bold text-[#9a3f45] underline-offset-4 hover:underline"
-    >
-      Designs
-    </Link>
-  )
+  const techId = studioQuery.data.profile.user.id
+  return <Navigate to={`/client/book?tech=${encodeURIComponent(techId)}&design=${encodeURIComponent(designId)}`} replace />
 }
