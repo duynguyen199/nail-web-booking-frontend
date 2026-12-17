@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { authErrorMessage, authorizedJson } from '../auth/api'
+import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
 import { useAuth } from '../auth/context'
 import { hourSummary } from '../technician/studio'
 import { imageThumbnail, listDesigns, listTechnicians } from '../client/api'
@@ -9,7 +9,9 @@ import { Alert, Notice, Panel, PrimaryButton, ProgressBar } from '../client/ui'
 import { MAX_IMAGE_BYTES, type PublicDesign, type PublicTechnician } from '../client/types'
 import type { TechnicianProfile } from '../technician/types'
 import { createAppointment, getSlots, uploadAppointmentReference, type SlotDay } from './api'
-import { formatTime, formatWhen, shiftDate, todayInZone } from './time'
+import { StatusBadge, RequestAppointmentButton } from './status'
+import { applyBookingError, chosenSlot, createSubmitGate } from './submit'
+import { formatTime, formatWhen, shiftDate, slotSample, todayInZone, zoneCaption } from './time'
 
 type Offering = {
   id: string
@@ -52,6 +54,7 @@ export function BookPage() {
   const [booked, setBooked] = useState<{ id: string; status: string; startAt: string; endAt: string; serviceName: string; price: number; durationMinutes: number; currency: string } | null>(null)
   const [uploadRatio, setUploadRatio] = useState<number | null>(null)
   const [references, setReferences] = useState<string[]>([])
+  const [gate] = useState(() => createSubmitGate())
 
   useEffect(() => {
     if (!techUserId) {
@@ -97,7 +100,7 @@ export function BookPage() {
       .then((result) => {
         if (!active) return
         setDay(result)
-        setStartAt((current) => (result.availableSlots.some((slot) => slot.startAt === current) ? current : ''))
+        setStartAt((current) => chosenSlot(current, result.availableSlots))
       })
       .catch((reason: unknown) => {
         if (!active) return
@@ -120,7 +123,7 @@ export function BookPage() {
   const chosen = day?.availableSlots.find((slot) => slot.startAt === startAt) ?? null
 
   async function book() {
-    if (!user || !selected || !chosen || pending) return
+    if (!user || !selected || !chosen || !gate.start()) return
     setPending(true)
     setError(null)
     try {
@@ -132,6 +135,7 @@ export function BookPage() {
         ...(notes.trim() ? { reason: notes.trim() } : {}),
         ...(linkedDesignId(design, selected.serviceId) ? { portfolioImageId: design?.id } : {}),
       })
+      gate.succeed()
       setBooked({
         id: created.id,
         status: created.status,
@@ -143,14 +147,15 @@ export function BookPage() {
         currency: created.currency,
       })
     } catch (reason: unknown) {
+      gate.fail()
       const message = authErrorMessage(reason, 'The appointment could not be booked.')
-      if (message === 'This time is already booked' || message === 'The technician is not available on this date' || message === 'Appointment times outside working hours') {
-        setStartAt('')
-        setConfirmed(false)
-        setStep('time')
-        setDay(null)
-      }
-      setError(message)
+      const status = reason instanceof AuthApiError ? reason.status : null
+      const next = applyBookingError({ startAt, confirmed, step }, status, message)
+      setStartAt(next.startAt)
+      setConfirmed(next.confirmed)
+      setStep(next.step)
+      if (next.step === 'time') setDay(null)
+      setError(next.error)
     } finally {
       setPending(false)
     }
@@ -191,10 +196,15 @@ export function BookPage() {
     return (
       <Panel title="Visit requested" lede="The status below is the one saved on your account.">
         <Alert message={error} />
-        <Notice>{statusSentence(booked.status)}</Notice>
+        <StatusBadge status={booked.status} startAt={booked.startAt} />
+        <div className="mt-3">
+          <Notice>{statusSentence(booked.status)}</Notice>
+        </div>
         <dl className="mt-4 space-y-2 rounded-3xl bg-[#fffaf7] px-4 py-4 text-sm">
+          <Row label="Studio" value={profile?.businessName || profile?.username || 'Studio'} />
           <Row label="Service" value={booked.serviceName} />
           <Row label="When" value={`${formatWhen(booked.startAt, zone)} – ${formatTime(booked.endAt, zone)}`} />
+          <Row label="Time zone" value={zoneCaption(zone, new Date(booked.startAt))} />
           <Row label="Price" value={money(booked.price)} />
           <Row label="Duration" value={minutes(booked.durationMinutes)} />
           <Row label="Status" value={booked.status} />
@@ -317,7 +327,8 @@ export function BookPage() {
       ) : null}
       {!loading && step === 'time' ? (
         <div className="mt-4">
-          <p className="text-sm text-[#6d5b55]">{date} · {zone}</p>
+          <p className="text-sm text-[#6d5b55]">{date}</p>
+          <p className="mt-1 text-sm font-semibold">{zoneCaption(zone, slotSample(date, chosen?.startAt || day?.availableSlots[0]?.startAt))}</p>
           {typeof day?.bufferMinutes === 'number' && day.bufferMinutes > 0 ? (
             <p className="mt-2 text-sm text-[#6d5b55]">A {day.bufferMinutes} minute cleaning buffer is kept around each visit.</p>
           ) : null}
@@ -371,9 +382,11 @@ export function BookPage() {
             <Row label="Look" value={linkedDesignId(design, selected.serviceId) ? design?.name || 'Selected look' : 'No look attached'} />
             <Row label="Service" value={selected.name} />
             <Row label="When" value={formatWhen(chosen.startAt, zone)} />
+            <Row label="Time zone" value={zoneCaption(zone, new Date(chosen.startAt))} />
             <Row label="Price" value={money(price ?? selected.price)} />
             <Row label="Duration" value={minutes(duration ?? selected.durationMinutes)} />
           </dl>
+          {slotsLoading ? <p className="mt-3 text-sm text-[#6d5b55]">Checking this time is still open…</p> : null}
           <label className="mt-4 block text-sm font-semibold" htmlFor="visit-notes">
             Notes
             <textarea
@@ -392,14 +405,7 @@ export function BookPage() {
             <button type="button" className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]" onClick={() => setStep('time')}>
               Back
             </button>
-            <button
-              type="button"
-              disabled={!confirmed || pending || slotsLoading}
-              onClick={() => void book()}
-              className="min-h-12 rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60"
-            >
-              {pending ? 'Booking…' : 'Confirm booking'}
-            </button>
+            <RequestAppointmentButton pending={pending} ready={confirmed && !slotsLoading} onClick={() => void book()} />
           </div>
         </div>
       ) : null}

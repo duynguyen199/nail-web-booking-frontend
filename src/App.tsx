@@ -1,38 +1,41 @@
+import { lazy, Suspense, type ComponentType } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './features/auth/context'
 import { paths } from './features/auth/config'
 import { RequireAuth } from './features/auth/pages/AccountPage'
-import { AuditPage } from './features/admin/AuditPage'
-import { CatalogPage } from './features/admin/CatalogPage'
-import { PeoplePage } from './features/admin/PeoplePage'
-import { ReportsPage } from './features/admin/ReportsPage'
-import { SecurityPage } from './features/admin/SecurityPage'
 import { AdminLayout } from './features/admin/ui'
 import { ClientLayout } from './features/client/ui'
-import { DesignsPage } from './features/client/DesignsPage'
-import { ExplorePage } from './features/client/ExplorePage'
-import { InspirationPage } from './features/client/InspirationPage'
-import { ProfilePage } from './features/client/ProfilePage'
-import { SavedPage } from './features/client/SavedPage'
-import { VisitsPage } from './features/client/VisitsPage'
-import { TechnicianAccountPage } from './features/technician/AccountPage'
-import { CalendarPage } from './features/technician/CalendarPage'
-import { LooksPage } from './features/technician/LooksPage'
-import { OverviewPage } from './features/technician/OverviewPage'
-import { PricesPage } from './features/technician/PricesPage'
-import { SharedPage } from './features/technician/SharedPage'
-import { StudioPage as TechnicianStudioPage } from './features/technician/StudioPage'
 import { TechnicianLayout } from './features/technician/ui'
-import { ForgotPasswordPage } from './features/auth/pages/ForgotPasswordPage'
-import { HomePage } from './features/auth/pages/HomePage'
-import { RegisterPage } from './features/auth/pages/RegisterPage'
-import { ResetPasswordPage } from './features/auth/pages/ResetPasswordPage'
-import { SignInPage } from './features/auth/pages/SignInPage'
-import { VerifyEmailPage } from './features/auth/pages/VerifyEmailPage'
 import { AuthCard, AuthShell, SessionLoading } from './features/auth/ui'
-import { BookPage } from './features/booking/BookPage'
-import BookingReviewPage from './features/studio/BookingReviewPage'
-import StudioPage from './features/studio/StudioPage'
+import { loadPage } from './loadPage'
+
+const HomePage = loadPage(() => import('./features/auth/pages/HomePage'), 'HomePage')
+const SignInPage = loadPage(() => import('./features/auth/pages/SignInPage'), 'SignInPage')
+const RegisterPage = loadPage(() => import('./features/auth/pages/RegisterPage'), 'RegisterPage')
+const VerifyEmailPage = loadPage(() => import('./features/auth/pages/VerifyEmailPage'), 'VerifyEmailPage')
+const ForgotPasswordPage = loadPage(() => import('./features/auth/pages/ForgotPasswordPage'), 'ForgotPasswordPage')
+const ResetPasswordPage = loadPage(() => import('./features/auth/pages/ResetPasswordPage'), 'ResetPasswordPage')
+const ExplorePage = loadPage(() => import('./features/client/ExplorePage'), 'ExplorePage')
+const DesignsPage = loadPage(() => import('./features/client/DesignsPage'), 'DesignsPage')
+const SavedPage = loadPage(() => import('./features/client/SavedPage'), 'SavedPage')
+const InspirationPage = loadPage(() => import('./features/client/InspirationPage'), 'InspirationPage')
+const ProfilePage = loadPage(() => import('./features/client/ProfilePage'), 'ProfilePage')
+const VisitsPage = loadPage(() => import('./features/client/VisitsPage'), 'VisitsPage')
+const BookPage = loadPage(() => import('./features/booking/BookPage'), 'BookPage')
+const OverviewPage = loadPage(() => import('./features/technician/OverviewPage'), 'OverviewPage')
+const TechnicianStudioPage = loadPage(() => import('./features/technician/StudioPage'), 'StudioPage')
+const LooksPage = loadPage(() => import('./features/technician/LooksPage'), 'LooksPage')
+const SharedPage = loadPage(() => import('./features/technician/SharedPage'), 'SharedPage')
+const PricesPage = loadPage(() => import('./features/technician/PricesPage'), 'PricesPage')
+const CalendarPage = loadPage(() => import('./features/technician/CalendarPage'), 'CalendarPage')
+const TechnicianAccountPage = loadPage(() => import('./features/technician/AccountPage'), 'TechnicianAccountPage')
+const PeoplePage = loadPage(() => import('./features/admin/PeoplePage'), 'PeoplePage')
+const CatalogPage = loadPage(() => import('./features/admin/CatalogPage'), 'CatalogPage')
+const ReportsPage = loadPage(() => import('./features/admin/ReportsPage'), 'ReportsPage')
+const AuditPage = loadPage(() => import('./features/admin/AuditPage'), 'AuditPage')
+const SecurityPage = loadPage(() => import('./features/admin/SecurityPage'), 'SecurityPage')
+const BookingReviewPage = lazy(() => import('./features/studio/BookingReviewPage'))
+const StudioPage = lazy(() => import('./features/studio/StudioPage'))
 
 function App() {
   const { status } = useAuth()
@@ -40,14 +43,14 @@ function App() {
 
   return (
     <Routes>
-      <Route path={paths.home} element={<HomePage />} />
-      <Route path="/studio/:slug/book/:designId" element={<BookingReviewPage />} />
-      <Route path="/studio/:slug" element={<StudioPage />} />
-      <Route path={paths.signIn} element={<SignInPage />} />
-      <Route path={paths.register} element={<RegisterPage />} />
-      <Route path={paths.verifyEmail} element={<VerifyEmailPage />} />
-      <Route path={paths.forgotPassword} element={<ForgotPasswordPage />} />
-      <Route path={paths.resetPassword} element={<ResetPasswordPage />} />
+      <Route path={paths.home} element={<RoutePage page={HomePage} />} />
+      <Route path="/studio/:slug/book/:designId" element={<RoutePage page={BookingReviewPage} />} />
+      <Route path="/studio/:slug" element={<RoutePage page={StudioPage} />} />
+      <Route path={paths.signIn} element={<RoutePage page={SignInPage} />} />
+      <Route path={paths.register} element={<RoutePage page={RegisterPage} />} />
+      <Route path={paths.verifyEmail} element={<RoutePage page={VerifyEmailPage} />} />
+      <Route path={paths.forgotPassword} element={<RoutePage page={ForgotPasswordPage} />} />
+      <Route path={paths.resetPassword} element={<RoutePage page={ResetPasswordPage} />} />
       <Route
         path={paths.client}
         element={
@@ -56,15 +59,15 @@ function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<ExplorePage />} />
-        <Route path="technicians/:techUserId" element={<DesignsPage />} />
-        <Route path="saved" element={<SavedPage />} />
-        <Route path="inspiration" element={<InspirationPage />} />
-        <Route path="book" element={<BookPage />} />
-        <Route path="appointments" element={<VisitsPage />} />
-        <Route path="appointments/:appointmentId" element={<VisitsPage />} />
+        <Route index element={<RoutePage page={ExplorePage} />} />
+        <Route path="technicians/:techUserId" element={<RoutePage page={DesignsPage} />} />
+        <Route path="saved" element={<RoutePage page={SavedPage} />} />
+        <Route path="inspiration" element={<RoutePage page={InspirationPage} />} />
+        <Route path="book" element={<RoutePage page={BookPage} />} />
+        <Route path="appointments" element={<RoutePage page={VisitsPage} />} />
+        <Route path="appointments/:appointmentId" element={<RoutePage page={VisitsPage} />} />
         <Route path="visits" element={<Navigate to="/client/appointments" replace />} />
-        <Route path="profile" element={<ProfilePage />} />
+        <Route path="profile" element={<RoutePage page={ProfilePage} />} />
       </Route>
       <Route
         path={paths.technician}
@@ -74,15 +77,15 @@ function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<OverviewPage />} />
-        <Route path="studio" element={<TechnicianStudioPage />} />
-        <Route path="portfolio" element={<LooksPage />} />
-        <Route path="shared" element={<SharedPage />} />
+        <Route index element={<RoutePage page={OverviewPage} />} />
+        <Route path="studio" element={<RoutePage page={TechnicianStudioPage} />} />
+        <Route path="portfolio" element={<RoutePage page={LooksPage} />} />
+        <Route path="shared" element={<RoutePage page={SharedPage} />} />
         <Route path="looks" element={<Navigate to="/technician/portfolio" replace />} />
-        <Route path="services" element={<PricesPage />} />
+        <Route path="services" element={<RoutePage page={PricesPage} />} />
         <Route path="prices" element={<Navigate to="/technician/services" replace />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="profile" element={<TechnicianAccountPage />} />
+        <Route path="calendar" element={<RoutePage page={CalendarPage} />} />
+        <Route path="profile" element={<RoutePage page={TechnicianAccountPage} />} />
       </Route>
       <Route
         path={paths.admin}
@@ -92,14 +95,22 @@ function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<PeoplePage />} />
-        <Route path="catalog" element={<CatalogPage />} />
-        <Route path="reports" element={<ReportsPage />} />
-        <Route path="audit" element={<AuditPage />} />
-        <Route path="security" element={<SecurityPage />} />
+        <Route index element={<RoutePage page={PeoplePage} />} />
+        <Route path="catalog" element={<RoutePage page={CatalogPage} />} />
+        <Route path="reports" element={<RoutePage page={ReportsPage} />} />
+        <Route path="audit" element={<RoutePage page={AuditPage} />} />
+        <Route path="security" element={<RoutePage page={SecurityPage} />} />
       </Route>
       <Route path="*" element={<MissingPage />} />
     </Routes>
+  )
+}
+
+function RoutePage({ page: Page }: { page: ComponentType }) {
+  return (
+    <Suspense fallback={<div className="h-24 animate-pulse rounded-3xl bg-[#f4e4e6]" aria-busy="true" />}>
+      <Page />
+    </Suspense>
   )
 }
 

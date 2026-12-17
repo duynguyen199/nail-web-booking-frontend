@@ -18,6 +18,7 @@ export function formatWhen(iso: string, timeZone: string): string {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
+    timeZoneName: 'short',
   }).format(date)
 }
 
@@ -28,7 +29,32 @@ export function formatTime(iso: string, timeZone: string): string {
     timeZone: safeZone(timeZone),
     hour: 'numeric',
     minute: '2-digit',
+    timeZoneName: 'short',
   }).format(date)
+}
+
+export function zoneCaption(timeZone: string, at: Date = new Date()): string {
+  const zone = safeZone(timeZone)
+  const generic = zonePart(zone, at, 'longGeneric')
+  const abbreviation = zonePart(zone, at, 'short')
+  return `${generic} (${abbreviation}), ${zone}`
+}
+
+function zonePart(timeZone: string, at: Date, timeZoneName: 'short' | 'longGeneric'): string {
+  return (
+    new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName })
+      .formatToParts(at)
+      .find((part) => part.type === 'timeZoneName')?.value ?? timeZone
+  )
+}
+
+export function slotSample(date: string, iso?: string): Date {
+  if (iso) {
+    const parsed = new Date(iso)
+    if (!Number.isNaN(parsed.getTime())) return parsed
+  }
+  const parsed = new Date(`${date}T16:00:00.000Z`)
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed
 }
 
 export function shiftDate(date: string, days: number): string {
