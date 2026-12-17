@@ -5,7 +5,8 @@ import { useAuth } from '../auth/context'
 import { useConfirm } from '../confirmContext'
 import { imageIdFromUrl } from '../uploads'
 import { createTechnician, deletePhoto, getMyTechnician, saveTechnician, uploadAvatar, uploadCover } from './api'
-import { approvalCopy, dayLabel, emptyHours, hoursPayload, photoFileError, readHours, validPhone, validWebsite, validZone } from './studio'
+import { buildSchedule, readSchedule } from './schedule'
+import { approvalCopy, dayLabel, emptyHours, photoFileError, readHours, validPhone, validWebsite, validZone } from './studio'
 import { Alert, Notice, Panel, PrimaryButton, ProgressBar, fieldClass } from './ui'
 import { SUGGESTED_SPECIALTIES, WEEKDAYS, type TechnicianProfile, type Weekday } from './types'
 
@@ -198,7 +199,13 @@ export function StudioPage() {
         return
       }
     }
-    const parsedHours = hoursPayload(hours)
+    const stored = readSchedule(profile?.workingHours)
+    const parsedHours = buildSchedule({
+      hours,
+      timeZone: timeZone.trim(),
+      holidays: stored.holidays,
+      vacations: stored.vacations,
+    })
     if (parsedHours.error) {
       setError(parsedHours.error)
       return
@@ -218,7 +225,7 @@ export function StudioPage() {
         website: website.trim() || null,
       },
       bufferMinutes: buffer,
-      workingHours: parsedHours.hours,
+      workingHours: parsedHours.document,
     }
     setError(null)
     setPending(true)
