@@ -1,21 +1,21 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { authErrorMessage, authorizedJson } from '../auth/api'
+import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
 import { cancelAppointment, getSlots, rescheduleAppointment, uploadAppointmentReference, type SlotDay } from '../booking/api'
-import { canChangeVisit, visitBucket, type VisitBucket } from '../booking/groups'
-import { formatTime, formatWhen, shiftDate, todayInZone } from '../booking/time'
+import { canChangeVisit, visitTabs, visitsInBucket, type VisitBucket } from '../booking/groups'
+import { StatusBadge } from '../booking/status'
+import { chosenSlot, slotConflict } from '../booking/submit'
+import { formatTime, formatWhen, shiftDate, slotSample, todayInZone, zoneCaption } from '../booking/time'
 import { useConfirm } from '../confirmContext'
 import { imageThumbnail, listAppointments, listTechnicians } from './api'
-import { minutes, money, statusLabel } from './format'
-import { Alert, Notice, Panel, PrimaryButton, ProgressBar } from './ui'
+import { minutes, money } from './format'
+import { Alert, Panel, PrimaryButton, ProgressBar } from './ui'
 import { MAX_IMAGE_BYTES, type AppointmentVisit } from './types'
 
-const buckets: Array<{ id: VisitBucket; label: string }> = [
-  { id: 'upcoming', label: 'Upcoming' },
-  { id: 'pending', label: 'Pending' },
-  { id: 'completed', label: 'Completed' },
-  { id: 'cancelled', label: 'Cancelled' },
-]
+type StudioFacts = {
+  timeZone: string
+  businessName: string | null
+}
 
 export function VisitsPage() {
   const { appointmentId = '' } = useParams()
@@ -33,7 +33,8 @@ export function VisitsPage() {
   const [zone, setZone] = useState('UTC')
   const [references, setReferences] = useState<string[]>([])
   const [uploadRatio, setUploadRatio] = useState<number | null>(null)
-  const [zones, setZones] = useState<Record<string, string>>({})
+  const [studios, setStudios] = useState<Record<string, StudioFacts>>({})
+  const [slotNonce, setSlotNonce] = useState(0)
 
   async function reload() {
     const rows = [...(await listAppointments())].sort((a, b) => a.startAt.localeCompare(b.startAt))
@@ -46,10 +47,10 @@ export function VisitsPage() {
     reload()
       .then((rows) => {
         const ids = [...new Set(rows.map((visit) => visit.techId))]
-        return Promise.all(ids.map(async (id) => [id, await findZone(id)] as const))
+        return Promise.all(ids.map(async (id) => [id, await findStudio(id)] as const))
       })
       .then((entries) => {
-        if (active && entries) setZones(Object.fromEntries(entries))
+        if (active && entries) setStudios(Object.fromEntries(entries))
       })
       .catch((reason: unknown) => {
         if (active) setError(authErrorMessage(reason, 'Appointments could not be loaded.'))
@@ -67,11 +68,12 @@ export function VisitsPage() {
   useEffect(() => {
     if (!selected) return
     let active = true
-    findZone(selected.techId)
+    findStudio(selected.techId)
       .then((next) => {
         if (!active) return
-        setZone(next)
-        setDate(todayInZone(next, new Date(selected.startAt)))
+        setZone(next.timeZone)
+        setStudios((current) => ({ ...current, [selected.techId]: next }))
+        setDate(todayInZone(next.timeZone, new Date(selected.startAt)))
       })
       .catch(() => {
         if (active) setZone('UTC')
@@ -95,7 +97,7 @@ export function VisitsPage() {
         if (!active) return
         setDay(result)
         setZone(result.timeZone || 'UTC')
-        setStartAt((current) => (result.availableSlots.some((slot) => slot.startAt === current) ? current : ''))
+        setStartAt((current) => chosenSlot(current, result.availableSlots))
       })
       .catch((reason: unknown) => {
         if (active) setError(authErrorMessage(reason, 'Open times could not be loaded.'))
@@ -103,7 +105,7 @@ export function VisitsPage() {
     return () => {
       active = false
     }
-  }, [moving, selected, date])
+  }, [moving, selected, date, slotNonce])
 
   async function cancel(visit: AppointmentVisit) {
     const accepted = await confirm({
@@ -136,7 +138,12 @@ export function VisitsPage() {
       navigate(`/client/appointments/${created.id}`)
     } catch (reason: unknown) {
       const message = authErrorMessage(reason, 'The visit could not be moved.')
-      if (message === 'This time is already booked') setStartAt('')
+      const status = reason instanceof AuthApiError ? reason.status : null
+      if (slotConflict(status, message)) {
+        setStartAt('')
+        setDay(null)
+        setSlotNonce((current) => current + 1)
+      }
       setError(message)
       setPending(false)
     }
@@ -172,14 +179,16 @@ export function VisitsPage() {
         {!loading && !selected ? <p className="mt-4 text-sm text-[#6d5b55]">That visit is not on this account.</p> : null}
         {selected ? (
           <div className="mt-4">
-            <Notice>{statusLabel(selected.status)}</Notice>
+            <StatusBadge status={selected.status} startAt={selected.startAt} />
             <dl className="mt-4 space-y-2 rounded-3xl bg-[#fffaf7] px-4 py-4 text-sm">
               <Detail label="Service" value={selected.serviceName || selected.service?.name || 'Appointment'} />
-              <Detail label="Technician" value={selected.tech?.username || 'Studio'} />
+              <Detail label="Studio" value={studioLabel(selected, studios[selected.techId])} />
               <Detail label="Starts" value={formatWhen(selected.startAt, zone)} />
               <Detail label="Ends" value={formatTime(selected.endAt, zone)} />
+              <Detail label="Time zone" value={zoneCaption(zone, new Date(selected.startAt))} />
               <Detail label="Price" value={money(selected.price)} />
               <Detail label="Duration" value={minutes(selected.durationMinutes)} />
+              <Detail label="Status" value={selected.status} />
               {selected.reason ? <Detail label="Notes" value={selected.reason} /> : null}
             </dl>
             {references.length > 0 ? (
@@ -206,7 +215,8 @@ export function VisitsPage() {
             ) : null}
             {moving ? (
               <div className="mt-4">
-                <label className="block text-sm font-semibold" htmlFor="move-date">
+                <p className="text-sm font-semibold">{zoneCaption(day?.timeZone || zone, slotSample(date, startAt))}</p>
+                <label className="mt-3 block text-sm font-semibold" htmlFor="move-date">
                   New date
                   <input id="move-date" type="date" value={date} min={todayInZone(zone)} onChange={(event) => setDate(event.target.value)} className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4" />
                 </label>
@@ -238,29 +248,31 @@ export function VisitsPage() {
     )
   }
 
-  const visible = visits.filter((visit) => matchesBucket(visit, bucket))
+  const visible = visitsInBucket(visits, bucket)
+  const activeTab = visitTabs.find((item) => item.id === bucket)
   return (
-    <Panel title="Appointments" lede="Upcoming, pending, completed, and cancelled visits stay on your account.">
+    <Panel title="Appointments" lede="Each visit stays in the group that matches the status saved on your account.">
       <Alert message={error} />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist">
-        {buckets.map((item) => (
-          <button key={item.id} type="button" role="tab" aria-selected={bucket === item.id} onClick={() => setBucket(item.id)} className={`min-h-11 rounded-full text-sm font-semibold ${bucket === item.id ? 'bg-[#6e2c3a] text-[#f6f0ea]' : 'bg-[#fffaf7] text-[#6e2c3a]'}`}>
+      <div className="flex flex-wrap gap-2" role="tablist">
+        {visitTabs.map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={bucket === item.id} onClick={() => setBucket(item.id)} className={`min-h-11 rounded-full px-3 text-sm font-semibold ${bucket === item.id ? 'bg-[#6e2c3a] text-[#f6f0ea]' : 'bg-[#fffaf7] text-[#6e2c3a]'}`}>
             {item.label}
+            <span className="ml-1">{visitsInBucket(visits, item.id).length}</span>
           </button>
         ))}
       </div>
       {loading ? <div className="mt-4 h-24 animate-pulse rounded-3xl bg-[#f4e4e6]" /> : null}
       {!loading && visible.length === 0 && !error ? (
-        <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm leading-5 text-[#6d5b55]">No {bucket} visits.</p>
+        <p className="mt-4 rounded-2xl bg-[#fffaf7] px-4 py-4 text-sm leading-5 text-[#6d5b55]">No {activeTab?.label.toLowerCase() ?? bucket} visits.</p>
       ) : null}
       <ul className="mt-4 grid grid-cols-1 gap-3">
         {visible.map((visit) => (
           <li key={visit.id}>
             <Link to={`/client/appointments/${visit.id}`} className="block rounded-3xl bg-[#fffaf7] px-4 py-4">
-              <p className="text-sm font-semibold text-[#6e2c3a]">{statusLabel(visit.status)}</p>
-              <h2 className="mt-1 text-lg font-bold">{visit.serviceName || visit.service?.name || 'Appointment'}</h2>
-              <p className="text-sm text-[#6d5b55]">{visit.tech?.username ? `With ${visit.tech.username}` : 'Technician'}</p>
-              <p className="mt-2 text-sm">{formatWhen(visit.startAt, zones[visit.techId] || 'UTC')}</p>
+              <StatusBadge status={visit.status} startAt={visit.startAt} />
+              <h2 className="mt-2 text-lg font-bold">{visit.serviceName || visit.service?.name || 'Appointment'}</h2>
+              <p className="text-sm text-[#6d5b55]">{studioLabel(visit, studios[visit.techId])}</p>
+              <p className="mt-2 text-sm">{studios[visit.techId] ? formatWhen(visit.startAt, studios[visit.techId].timeZone) : 'Loading studio time…'}</p>
               <p className="text-sm">{money(visit.price)} · {minutes(visit.durationMinutes)}</p>
             </Link>
           </li>
@@ -270,12 +282,10 @@ export function VisitsPage() {
   )
 }
 
-function matchesBucket(visit: AppointmentVisit, bucket: VisitBucket): boolean {
-  if (bucket === 'upcoming') {
-    const start = new Date(visit.startAt).getTime()
-    return (visit.status === 'CONFIRMED' || visit.status === 'CHECKED_IN' || visit.status === 'PENDING') && start >= Date.now()
-  }
-  return visitBucket(visit.status, visit.startAt) === bucket
+function studioLabel(visit: AppointmentVisit, studio?: StudioFacts): string {
+  if (studio?.businessName) return studio.businessName
+  if (visit.tech?.username) return visit.tech.username
+  return 'Studio'
 }
 
 function Detail({ label, value }: { label: string; value: string }) {
@@ -287,19 +297,20 @@ function Detail({ label, value }: { label: string; value: string }) {
   )
 }
 
-async function findZone(techUserId: string): Promise<string> {
+async function findStudio(techUserId: string): Promise<StudioFacts> {
   for (let page = 1; page <= 8; page += 1) {
     const result = await listTechnicians(page)
     const match = result.data.find((item) => item.userId === techUserId)
     if (match && match.id !== match.userId) {
       const profile = await authorizedProfile(match.id)
-      return profile.timeZone || 'UTC'
+      return { timeZone: profile.timeZone || 'UTC', businessName: profile.businessName || match.businessName }
     }
+    if (match) return { timeZone: 'UTC', businessName: match.businessName }
     if (page >= result.totalPages) break
   }
-  return 'UTC'
+  return { timeZone: 'UTC', businessName: null }
 }
 
-function authorizedProfile(id: string): Promise<{ timeZone: string | null }> {
-  return authorizedJson<{ timeZone: string | null }>('GET', `/nail-tech-profile/${encodeURIComponent(id)}`)
+function authorizedProfile(id: string): Promise<{ timeZone: string | null; businessName: string | null }> {
+  return authorizedJson<{ timeZone: string | null; businessName: string | null }>('GET', `/nail-tech-profile/${encodeURIComponent(id)}`)
 }

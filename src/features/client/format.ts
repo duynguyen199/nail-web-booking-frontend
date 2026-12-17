@@ -31,14 +31,21 @@ export function statusLabel(status: string): string {
   const labels: Record<string, string> = {
     PENDING: 'Pending',
     CONFIRMED: 'Confirmed',
-    DENIED: 'Denied',
-    CANCELLED: 'Cancelled',
+    CHECKED_IN: 'In progress',
     COMPLETED: 'Completed',
-    NO_SHOW: 'No show',
-    CHECKED_IN: 'Checked in',
+    CANCELLED: 'Cancelled',
+    DENIED: 'Declined',
+    NO_SHOW: 'No-show',
     RESCHEDULED: 'Rescheduled',
   }
   return labels[status] ?? status
+}
+
+export function statusBadgeLabel(status: string, startAt: string, now = Date.now()): string {
+  if (status !== 'CONFIRMED') return statusLabel(status)
+  const start = new Date(startAt).getTime()
+  if (Number.isFinite(start) && start <= now) return 'Awaiting completion'
+  return 'Confirmed'
 }
 
 export function designImage(design: Pick<PublicDesign, 'url' | 'photos'>): string {
