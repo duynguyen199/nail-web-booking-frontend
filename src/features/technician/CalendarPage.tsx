@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
@@ -7,6 +7,7 @@ import { formatTime, formatWhen, shiftDate, todayInZone, zoneCaption } from '../
 import { createAvailability, listAvailability, listTechAppointments, setAvailabilityStatus, type AvailabilityBlock, type TechVisit } from './appointments'
 import { getMyTechnician, saveTechnician } from './api'
 import { closureFor, monthCells, readSchedule, shiftMonth, weekDates, zonedLocalToUtc, buildSchedule, type HolidayClosure, type VacationClosure } from './schedule'
+import { connectNotifications } from '../reschedule/live'
 import { hourSummary } from './studio'
 import { Alert, Notice, Panel, PrimaryButton, fieldClass } from './ui'
 import { WEEKDAYS, type TechnicianProfile, type Weekday } from './types'
@@ -35,6 +36,16 @@ export function CalendarPage() {
     setBlocks(availability.filter((item) => item.techId === studio.userId || item.techId === user?.id))
     setCursor((current) => current || todayInZone(studio.timeZone || 'UTC'))
   }
+
+  const reloadRef = useRef(reload)
+  reloadRef.current = reload
+
+  useEffect(() => {
+    if (!user?.id) return
+    return connectNotifications(user.id, () => {
+      void reloadRef.current()
+    })
+  }, [user?.id])
 
   useEffect(() => {
     let active = true
