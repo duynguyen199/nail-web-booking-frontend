@@ -4,7 +4,7 @@ import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
 import { useAuth } from '../auth/context'
 import { hourSummary } from '../technician/studio'
 import { imageThumbnail, listDesigns, listTechnicians } from '../client/api'
-import { money, minutes } from '../client/format'
+import { money, minutes, statusLabel } from '../client/format'
 import { Alert, Notice, Panel, PrimaryButton, ProgressBar } from '../client/ui'
 import { MAX_IMAGE_BYTES, type PublicDesign, type PublicTechnician } from '../client/types'
 import type { TechnicianProfile } from '../technician/types'
@@ -207,7 +207,7 @@ export function BookPage() {
           <Row label="Time zone" value={zoneCaption(zone, new Date(booked.startAt))} />
           <Row label="Price" value={money(booked.price)} />
           <Row label="Duration" value={minutes(booked.durationMinutes)} />
-          <Row label="Status" value={booked.status} />
+          <Row label="Status" value={statusLabel(booked.status)} />
         </dl>
         <div className="mt-4">
           <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
@@ -449,7 +449,7 @@ function Hours({ profile }: { profile: TechnicianProfile }) {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-[#6d5b55]">{label}</dt>
+      <dt className="shrink-0 text-[#6d5b55]">{label}</dt>
       <dd className="text-right font-semibold">{value}</dd>
     </div>
   )
@@ -458,7 +458,7 @@ function Row({ label, value }: { label: string; value: string }) {
 function statusSentence(status: string): string {
   if (status === 'PENDING') return 'Pending. The studio has not confirmed this visit yet.'
   if (status === 'CONFIRMED') return 'Confirmed.'
-  return `Saved with status ${status}.`
+  return statusLabel(status)
 }
 
 function linkedDesignId(design: PublicDesign | null, serviceId: string): string | undefined {

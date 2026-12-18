@@ -35,6 +35,20 @@ export function listTechnicians(page: number): Promise<TechnicianPage> {
   return authorizedJson<TechnicianPage>('GET', `/nail-tech-profile?page=${page}&limit=12`)
 }
 
+export async function studioForTechnician(techUserId: string): Promise<{ timeZone: string; businessName: string | null }> {
+  for (let page = 1; page <= 8; page += 1) {
+    const result = await listTechnicians(page)
+    const match = result.data.find((item) => item.userId === techUserId)
+    if (match && match.id !== match.userId) {
+      const profile = await authorizedJson<{ timeZone: string | null; businessName: string | null }>('GET', `/nail-tech-profile/${encodeURIComponent(match.id)}`)
+      return { timeZone: profile.timeZone || 'UTC', businessName: profile.businessName || match.businessName }
+    }
+    if (match) return { timeZone: 'UTC', businessName: match.businessName }
+    if (page >= result.totalPages) break
+  }
+  return { timeZone: 'UTC', businessName: null }
+}
+
 export function listDesigns(techUserId: string): Promise<PublicDesign[]> {
   return authorizedJson<PublicDesign[]>('GET', `/portfolio/${encodeURIComponent(techUserId)}/portfolio`)
 }
@@ -95,6 +109,10 @@ export function imageMetadata(id: string): Promise<StoredImage> {
 
 export function imageThumbnail(id: string): Promise<Blob> {
   return authorizedBlob(`/images/${encodeURIComponent(id)}/thumbnail`)
+}
+
+export function imageContent(id: string): Promise<Blob> {
+  return authorizedBlob(`/images/${encodeURIComponent(id)}/content`)
 }
 
 export function deleteImage(id: string): Promise<{ id: string }> {

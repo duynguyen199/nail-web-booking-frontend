@@ -73,6 +73,10 @@ export function uploadAppointmentReference(appointmentId: string, file: File, on
   return uploadWithProgress(`/images/appointments/${encodeURIComponent(appointmentId)}`, file, onProgress) as Promise<StoredImage>
 }
 
+export function listAppointmentReferences(appointmentId: string): Promise<StoredImage[]> {
+  return authorizedJson<StoredImage[]>('GET', `/images/appointments/${encodeURIComponent(appointmentId)}`)
+}
+
 export const delayPresets = [10, 15, 30, 45, 60]
 export const maxDelayMinutes = 720
 export const delayWaiverMinutes = 10

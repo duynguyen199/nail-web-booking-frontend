@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
+import { AuthApiError, authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
-import { acceptRescheduleRequest, cancelAppointment, checkInAppointment, declineRescheduleRequest, getSlots, listRescheduleRequests, rescheduleAppointment, uploadAppointmentReference, type RescheduleRequest, type SlotDay } from '../booking/api'
+import { acceptRescheduleRequest, cancelAppointment, checkInAppointment, declineRescheduleRequest, getSlots, listRescheduleRequests, rescheduleAppointment, type RescheduleRequest, type SlotDay } from '../booking/api'
+import { AppointmentReferences } from '../booking/references'
 import { canChangeVisit, visitTabs, visitsInBucket, type VisitBucket } from '../booking/groups'
 import { StatusBadge } from '../booking/status'
 import { chosenSlot, slotConflict } from '../booking/submit'
@@ -12,10 +13,11 @@ import { connectNotifications } from '../reschedule/live'
 import { ReferencePhoto } from '../reschedule/ReferencePhoto'
 import { acceptanceState, countdown, requestStatusLabel, waiverMessage } from '../reschedule/rules'
 import { useNow } from '../reschedule/useNow'
-import { imageThumbnail, listAppointments, listTechnicians } from './api'
-import { minutes, money } from './format'
-import { Alert, Panel, PrimaryButton, ProgressBar } from './ui'
-import { MAX_IMAGE_BYTES, type AppointmentVisit } from './types'
+import { listAppointments, studioForTechnician } from './api'
+import { minutes, money, statusLabel } from './format'
+import { canUploadReference, delayPhrase } from '../notifications/model'
+import { Alert, Panel, PrimaryButton } from './ui'
+import type { AppointmentVisit } from './types'
 
 type StudioFacts = {
   timeZone: string
@@ -38,8 +40,6 @@ export function VisitsPage() {
   const [day, setDay] = useState<SlotDay | null>(null)
   const [startAt, setStartAt] = useState('')
   const [zone, setZone] = useState('UTC')
-  const [references, setReferences] = useState<string[]>([])
-  const [uploadRatio, setUploadRatio] = useState<number | null>(null)
   const [studios, setStudios] = useState<Record<string, StudioFacts>>({})
   const [slotNonce, setSlotNonce] = useState(0)
   const [requests, setRequests] = useState<RescheduleRequest[]>([])
@@ -219,25 +219,6 @@ export function VisitsPage() {
     }
   }
 
-  async function addReference(file: File | undefined) {
-    if (!file || !selected) return
-    setError(null)
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > MAX_IMAGE_BYTES) {
-      setError('Use a JPEG, PNG, or WebP photo up to 5 MB.')
-      return
-    }
-    setUploadRatio(0)
-    try {
-      const image = await uploadAppointmentReference(selected.id, file, setUploadRatio)
-      const blob = await imageThumbnail(image.id)
-      setReferences((current) => [...current, URL.createObjectURL(blob)])
-    } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'The reference photo could not be added.'))
-    } finally {
-      setUploadRatio(null)
-    }
-  }
-
   if (appointmentId) {
     return (
       <Panel title="Visit" lede="Price and duration are the ones saved when this visit was booked.">
@@ -258,21 +239,10 @@ export function VisitsPage() {
               <Detail label="Time zone" value={zoneCaption(zone, new Date(selected.startAt))} />
               <Detail label="Price" value={money(selected.price)} />
               <Detail label="Duration" value={minutes(selected.durationMinutes)} />
-              <Detail label="Status" value={selected.status} />
+              <Detail label="Status" value={statusLabel(selected.status)} />
               {selected.reason ? <Detail label="Notes" value={selected.reason} /> : null}
             </dl>
-            {references.length > 0 ? (
-              <ul className="mt-3 grid grid-cols-3 gap-2">
-                {references.map((src) => (
-                  <li key={src}><img src={src} alt="Reference for this visit" className="aspect-square w-full rounded-2xl object-cover" /></li>
-                ))}
-              </ul>
-            ) : null}
-            <label className="mt-4 flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
-              Add a reference photo
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => { void addReference(event.target.files?.[0]); event.target.value = '' }} />
-            </label>
-            <ProgressBar ratio={uploadRatio} />
+            <AppointmentReferences appointmentId={selected.id} allowUpload={canUploadReference(user?.role ?? '', selected.status)} />
             <ReferencePhoto designId={selected.portfolioImageId} techId={selected.techId} />
             {requests.filter((request) => request.appointmentId === selected.id).map((request) => {
               const decision = acceptanceState({
@@ -297,6 +267,7 @@ export function VisitsPage() {
                   <h3 className="text-base font-bold">{!decision.open && request.status === 'PENDING' ? decision.reason : requestStatusLabel(shown)}</h3>
                   <p className="mt-1 text-sm">Original {formatWhen(request.originalStartAt, zone)}</p>
                   <p className="text-sm">Proposed {formatWhen(request.proposedStartAt, zone)}</p>
+                  <p className="text-sm">{delayPhrase(request.delayMinutes)}</p>
                   <p className="mt-1 text-sm text-[#6d5b55]">
                     {request.appointment?.serviceName || selected.serviceName} · {money(request.appointment?.price ?? selected.price)} · {minutes(request.appointment?.durationMinutes ?? selected.durationMinutes)}
                   </p>
@@ -329,7 +300,7 @@ export function VisitsPage() {
                   Cancel visit
                 </button>
                 <button type="button" onClick={() => setMoving((current) => !current)} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
-                  {moving ? 'Close times' : 'Move visit'}
+                  {moving ? 'Close times' : (requests.some((request) => request.appointmentId === selected.id && request.status === 'PENDING') ? 'Choose another time' : 'Move visit')}
                 </button>
               </div>
             ) : null}
@@ -416,26 +387,12 @@ function studioLabel(visit: AppointmentVisit, studio?: StudioFacts): string {
 function Detail({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-[#6d5b55]">{label}</dt>
+      <dt className="shrink-0 text-[#6d5b55]">{label}</dt>
       <dd className="text-right font-semibold">{value}</dd>
     </div>
   )
 }
 
-async function findStudio(techUserId: string): Promise<StudioFacts> {
-  for (let page = 1; page <= 8; page += 1) {
-    const result = await listTechnicians(page)
-    const match = result.data.find((item) => item.userId === techUserId)
-    if (match && match.id !== match.userId) {
-      const profile = await authorizedProfile(match.id)
-      return { timeZone: profile.timeZone || 'UTC', businessName: profile.businessName || match.businessName }
-    }
-    if (match) return { timeZone: 'UTC', businessName: match.businessName }
-    if (page >= result.totalPages) break
-  }
-  return { timeZone: 'UTC', businessName: null }
-}
-
-function authorizedProfile(id: string): Promise<{ timeZone: string | null; businessName: string | null }> {
-  return authorizedJson<{ timeZone: string | null; businessName: string | null }>('GET', `/nail-tech-profile/${encodeURIComponent(id)}`)
+function findStudio(techUserId: string): Promise<StudioFacts> {
+  return studioForTechnician(techUserId)
 }

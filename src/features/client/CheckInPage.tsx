@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { authErrorMessage, authorizedJson } from '../auth/api'
+import { authErrorMessage } from '../auth/api'
 import { checkInAppointment } from '../booking/api'
 import { formatWhen } from '../booking/time'
-import { listAppointments } from './api'
-import { minutes, money } from './format'
+import { listAppointments, studioForTechnician } from './api'
+import { minutes, money, statusLabel } from './format'
 import { Alert, Panel } from './ui'
 import type { AppointmentVisit } from './types'
 
 export function CheckInPage() {
   const { appointmentId = '' } = useParams()
   const [visit, setVisit] = useState<AppointmentVisit | null>(null)
-  const [zone, setZone] = useState('UTC')
+  const [zone, setZone] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -25,8 +25,8 @@ export function CheckInPage() {
         if (!active) return
         setVisit(match)
         if (!match) return
-        const studio = await authorizedJson<{ timeZone: string | null }>('GET', `/nail-tech-profile/${encodeURIComponent(match.techId)}`).catch(() => null)
-        if (active && studio?.timeZone) setZone(studio.timeZone)
+        const studio = await studioForTechnician(match.techId).catch(() => null)
+        if (active) setZone(studio?.timeZone || 'UTC')
       })
       .catch((reason: unknown) => {
         if (active) setError(authErrorMessage(reason, 'This visit could not be opened.'))
@@ -69,9 +69,10 @@ export function CheckInPage() {
       {visit ? (
         <div className="mt-4 rounded-3xl bg-[#fffaf7] px-4 py-4 text-sm">
           <p className="text-base font-bold">{visit.serviceName || visit.service?.name || 'Appointment'}</p>
-          <p className="mt-1">{formatWhen(visit.startAt, zone)}</p>
+          <p className="mt-1">{zone ? formatWhen(visit.startAt, zone) : 'Loading studio time…'}</p>
           <p className="mt-1 text-[#6d5b55]">{money(visit.price)} · {minutes(visit.durationMinutes)}</p>
-          <p className="mt-1 text-[#6d5b55]">Status {visit.status}</p>
+          <p className="mt-1 text-[#6d5b55]">Status {statusLabel(visit.status)}</p>
+          {visit.status !== 'CONFIRMED' && visit.status !== 'CHECKED_IN' ? <p className="mt-3 text-[#6d5b55]">Check-in is only available for a confirmed visit, and the studio decides when that window is open.</p> : null}
           {checkedIn ? <p className="mt-3 font-semibold text-[#6e2c3a]">{done || 'You are checked in.'}</p> : null}
           {visit.status === 'CONFIRMED' && !done ? (
             <button type="button" disabled={pending} onClick={() => void checkIn()} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">

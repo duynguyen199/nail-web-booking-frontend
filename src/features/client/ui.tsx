@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/context'
+import { NotificationBell } from '../notifications/center'
 import type { ReactNode } from 'react'
 
 const font = { fontFamily: 'Nunito, ui-sans-serif, system-ui, sans-serif' }
@@ -18,6 +19,8 @@ export function ClientLayout() {
     <div className="min-h-dvh bg-[#f3ebe4] text-[#2c211c]" style={font}>
       <header className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] items-center justify-between px-4 py-4">
         <p className="text-lg font-bold text-[#6e2c3a]">Your studio</p>
+        <div className="flex items-center gap-1">
+          <NotificationBell />
         <button
           type="button"
           onClick={() => {
@@ -27,19 +30,20 @@ export function ClientLayout() {
         >
           Sign out
         </button>
+        </div>
       </header>
       <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-28">
         <Outlet />
       </main>
       <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
-        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-5">
+        <div className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] overflow-x-auto">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `flex min-h-14 items-center justify-center px-1 text-center text-xs font-semibold sm:text-sm ${
+                `flex min-h-14 shrink-0 items-center justify-center px-4 text-sm font-semibold ${
                   isActive ? 'text-[#6e2c3a]' : 'text-[#6d5b55]'
                 }`
               }

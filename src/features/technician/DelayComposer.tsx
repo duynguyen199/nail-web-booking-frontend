@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { AuthApiError, authErrorMessage } from '../auth/api'
 import { createProposedTime, createRescheduleRequests, delayPresets, listRescheduleRequests, maxDelayMinutes, previewDelay, previewProposedTime, withdrawRescheduleRequest, type DelayPreviewRow, type RescheduleRequest } from '../booking/api'
-import { formatWhen } from '../booking/time'
+import { formatWhen, zoneCaption } from '../booking/time'
+import { delayPhrase } from '../notifications/model'
 import { countdown, requestStatusLabel, wallTimeToUtc } from '../reschedule/rules'
 import { useNow } from '../reschedule/useNow'
 import { PrimaryButton } from './ui'
@@ -213,7 +214,7 @@ export function DelayComposer({
             </select>
           </label>
           <label className="mt-3 block text-sm font-semibold" htmlFor="alternate-start">
-            Proposed start in {zone}
+            Proposed start, {zoneCaption(zone)}
             <input id="alternate-start" type="datetime-local" value={alternateWall} onChange={(event) => setAlternateWall(event.target.value)} className="mt-1 min-h-12 w-full rounded-2xl border border-[#e4d3cc] bg-white px-4" />
           </label>
           <button type="button" disabled={sending} onClick={() => void sendAlternate()} className="mt-3 min-h-12 w-full rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
@@ -233,6 +234,7 @@ export function DelayComposer({
                 <p>{visit?.client?.username || 'Client'}</p>
                 <p>Original {formatWhen(request.originalStartAt, zone)}</p>
                 <p>Proposed {formatWhen(request.proposedStartAt, zone)}</p>
+                <p>{delayPhrase(request.delayMinutes)}</p>
                 {request.appointment ? (
                   <p className="text-[#6d5b55]">
                     {request.appointment.serviceName} · ${request.appointment.price} · {request.appointment.durationMinutes} min
