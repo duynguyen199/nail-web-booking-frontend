@@ -38,19 +38,50 @@ export function unreadCount(items: AppNotification[]): number {
   return items.filter((item) => !item.isRead).length
 }
 
+export type NotificationPage = {
+  items: AppNotification[]
+  unreadCount: number
+  nextCursor: string | null
+}
+
 export function appointmentIdFrom(notice: Pick<AppNotification, 'payload'>): string | null {
   const value = notice.payload?.appointmentId
   return typeof value === 'string' && UUID.test(value) ? value : null
 }
 
+export function rescheduleRequestIdFrom(notice: Pick<AppNotification, 'payload'>): string | null {
+  const value = notice.payload?.rescheduleRequestId ?? notice.payload?.requestId
+  return typeof value === 'string' && UUID.test(value) ? value : null
+}
+
 export function notificationDestination(role: 'CLIENT' | 'NAIL_TECH' | 'ADMIN', notice: Pick<AppNotification, 'payload' | 'type'>): string {
   const appointmentId = appointmentIdFrom(notice)
+  const eventType = typeof notice.payload?.eventType === 'string' ? notice.payload.eventType : notice.type
   if (role === 'NAIL_TECH') {
     return appointmentId ? `/technician/appointments/${appointmentId}` : '/technician'
   }
-  if (appointmentId && notice.type === 'APPOINTMENT_CHECKED_IN') return `/checkin/${appointmentId}`
+  if (appointmentId && eventType === 'APPOINTMENT_REMINDER') return `/checkin/${appointmentId}`
   if (appointmentId) return `/client/appointments/${appointmentId}`
   return '/client/appointments'
+}
+
+export function asNotificationPage(value: unknown, userId: string): NotificationPage {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { items: [], unreadCount: 0, nextCursor: null }
+  }
+  const row = value as Record<string, unknown>
+  const items = asNotificationList(row.items, userId)
+  const unreadCount = typeof row.unreadCount === 'number' && Number.isFinite(row.unreadCount) && row.unreadCount >= 0
+    ? Math.floor(row.unreadCount)
+    : items.filter((item) => !item.isRead).length
+  const nextCursor = typeof row.nextCursor === 'string' && UUID.test(row.nextCursor) ? row.nextCursor : null
+  return { items, unreadCount, nextCursor }
+}
+
+export function applyReadSync(items: AppNotification[], ids: string[], all: boolean): AppNotification[] {
+  if (all) return items.map((item) => ({ ...item, isRead: true }))
+  const marked = new Set(ids)
+  return items.map((item) => (marked.has(item.id) ? { ...item, isRead: true } : item))
 }
 
 export function mergeNotices(current: AppNotification[], incoming: AppNotification[]): AppNotification[] {

@@ -210,6 +210,15 @@ export function uploadWithProgress(
   )
 }
 
+export async function currentAccessToken(): Promise<string | null> {
+  try {
+    await ensureAccess()
+    return accessToken
+  } catch {
+    return null
+  }
+}
+
 export async function logout(): Promise<void> {
   const token = refreshToken
   clearSession()
@@ -308,6 +317,7 @@ function clearSession(): void {
   accessExpiresAt = 0
   refreshToken = null
   writeRefreshToken(null)
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('nail-booking-session-ended'))
 }
 
 async function request<T>(path: string, options: RequestOptions): Promise<T> {

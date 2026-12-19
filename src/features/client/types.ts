@@ -137,6 +137,18 @@ export type AppointmentVisit = {
   currency?: string
   rescheduledFromId?: string | null
   tech?: { username?: string; email?: string }
+  canCheckIn?: boolean
+  checkInOpensAt?: string
+  checkInClosesAt?: string
+  checkInUnavailableReason?: string | null
+  serverTime?: string
+  technicianTimeZone?: string
+  canCancel?: boolean
+  cancelUnavailableReason?: string | null
+  cancellationNoticeWaived?: boolean
+  canReschedule?: boolean
+  rescheduleUnavailableReason?: string | null
+  rescheduleNoticeWaived?: boolean
   service?: {
     name?: string
     description?: string
