@@ -4,8 +4,8 @@ import { AuthApiError, authErrorMessage } from '../auth/api'
 import { useAuth } from '../auth/context'
 import { formatWhen } from '../booking/time'
 import { connectNotifications } from '../reschedule/live'
-import { listNotifications, markNotificationRead } from './api'
-import { mergeNotices, notificationDestination, notificationTypeLabel, relativeTime, unreadCount, type AppNotification } from './model'
+import { listNotifications, markAllNotificationsRead, markNotificationRead, unreadNotificationCount } from './api'
+import { applyReadSync, mergeNotices, notificationDestination, notificationTypeLabel, relativeTime, type AppNotification } from './model'
 
 const CHANNEL = 'nail-booking-notices'
 const PING = 'nail-booking.noticePing'
@@ -17,7 +17,10 @@ export function NotificationBell() {
   const closeButton = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<AppNotification[]>([])
+  const [unread, setUnread] = useState(0)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [marking, setMarking] = useState(false)
   const [zone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC')
@@ -36,10 +39,12 @@ export function NotificationBell() {
       }
       busy = true
       setLoading(true)
-      listNotifications(user.id)
-        .then((rows) => {
+      Promise.all([listNotifications(user.id), unreadNotificationCount()])
+        .then(([page, count]) => {
           if (!active) return
-          setItems((current) => mergeNotices(current, rows))
+          setItems((current) => mergeNotices(current, page.items))
+          setUnread(count)
+          setNextCursor(page.nextCursor)
           setError(null)
         })
         .catch((reason: unknown) => {
@@ -60,6 +65,12 @@ export function NotificationBell() {
     load()
     const disconnect = connectNotifications(user.id, () => {
       load()
+    }, (event) => {
+      setItems((current) => applyReadSync(current, event.ids, event.all))
+      if (event.all) setUnread(0)
+      else void unreadNotificationCount().then((count) => {
+        if (active) setUnread(count)
+      }).catch(() => undefined)
     })
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
     channel?.addEventListener('message', load)
@@ -87,7 +98,6 @@ export function NotificationBell() {
 
   if (!user || (user.role !== 'CLIENT' && user.role !== 'NAIL_TECH')) return null
   const person = user
-  const unread = unreadCount(items)
 
   function announce() {
     localStorage.setItem(PING, String(Date.now()))
@@ -101,6 +111,7 @@ export function NotificationBell() {
   async function markRead(notice: AppNotification) {
     if (notice.isRead) return
     setItems((current) => current.map((item) => (item.id === notice.id ? { ...item, isRead: true } : item)))
+    setUnread((current) => Math.max(0, current - 1))
     const saved = await markNotificationRead(notice.id, person.id).catch(() => null)
     if (saved) setItems((current) => mergeNotices(current, [saved]))
     else {
@@ -111,21 +122,35 @@ export function NotificationBell() {
   }
 
   async function markAll() {
-    const unreadRows = items.filter((item) => !item.isRead)
-    if (unreadRows.length === 0 || marking) return
+    if (unread === 0 || marking) return
     setMarking(true)
     setError(null)
     try {
-      for (const notice of unreadRows) {
-        await markNotificationRead(notice.id, person.id)
-      }
+      await markAllNotificationsRead()
       setItems((current) => current.map((item) => ({ ...item, isRead: true })))
+      setUnread(0)
       announce()
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'Some notifications could not be marked read. Try again.'))
+      setError(authErrorMessage(reason, 'Notifications could not be marked read. Try again.'))
       loadRef.current()
     } finally {
       setMarking(false)
+    }
+  }
+
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return
+    setLoadingMore(true)
+    try {
+      const page = await listNotifications(person.id, nextCursor)
+      setItems((current) => mergeNotices(current, page.items))
+      setUnread(page.unreadCount)
+      setNextCursor(page.nextCursor)
+      setError(null)
+    } catch (reason: unknown) {
+      setError(authErrorMessage(reason, 'More notifications could not be loaded.'))
+    } finally {
+      setLoadingMore(false)
     }
   }
 
@@ -200,6 +225,11 @@ export function NotificationBell() {
               </li>
             ))}
           </ul>
+          {nextCursor ? (
+            <button type="button" disabled={loadingMore} onClick={() => void loadMore()} className="mt-3 min-h-11 w-full text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </button>
+          ) : null}
         </div>
       </dialog>
     </div>

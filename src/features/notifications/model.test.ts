@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asNotificationList, canUploadReference, delayPhrase, mergeNotices, notificationDestination, notificationTypeLabel, relativeTime, unreadCount, type AppNotification } from './model'
+import { asNotificationList, asNotificationPage, canUploadReference, delayPhrase, mergeNotices, notificationDestination, notificationTypeLabel, relativeTime, unreadCount, type AppNotification } from './model'
 
 function notice(patch: Partial<AppNotification>): AppNotification {
   return {
@@ -22,8 +22,23 @@ describe('notification center', () => {
     expect(notificationTypeLabel('APPOINTMENT_RESCHEDULE_WITHDRAWN')).toBe('Proposal withdrawn')
     expect(notificationDestination('CLIENT', notice({}))).toBe('/client/appointments/22222222-2222-4222-8222-222222222222')
     expect(notificationDestination('NAIL_TECH', notice({}))).toBe('/technician/appointments/22222222-2222-4222-8222-222222222222')
-    expect(notificationDestination('CLIENT', notice({ type: 'APPOINTMENT_CHECKED_IN' }))).toBe('/checkin/22222222-2222-4222-8222-222222222222')
+    expect(notificationDestination('CLIENT', notice({ type: 'APPOINTMENT_CHECKED_IN' }))).toBe('/client/appointments/22222222-2222-4222-8222-222222222222')
+    expect(notificationDestination('CLIENT', notice({ payload: { appointmentId: '22222222-2222-4222-8222-222222222222', eventType: 'APPOINTMENT_CONFIRMED' } }))).toBe('/client/appointments/22222222-2222-4222-8222-222222222222')
+    expect(notificationDestination('CLIENT', notice({ payload: { appointmentId: '22222222-2222-4222-8222-222222222222', eventType: 'APPOINTMENT_REMINDER' } }))).toBe('/checkin/22222222-2222-4222-8222-222222222222')
     expect(notificationDestination('CLIENT', notice({ payload: null }))).toBe('/client/appointments')
+    expect(notificationDestination('NAIL_TECH', notice({ payload: null }))).toBe('/technician')
+  })
+
+  it('reads a notification page and ignores a bare array or another account', () => {
+    const page = asNotificationPage({
+      items: [notice({}), notice({ userId: 'someone-else', id: '44444444-4444-4444-8444-444444444444' })],
+      unreadCount: 4,
+      nextCursor: '55555555-5555-4555-8555-555555555555',
+    }, 'user-1')
+    expect(page.items).toHaveLength(1)
+    expect(page.unreadCount).toBe(4)
+    expect(page.nextCursor).toBe('55555555-5555-4555-8555-555555555555')
+    expect(asNotificationPage([notice({})], 'user-1')).toEqual({ items: [], unreadCount: 0, nextCursor: null })
   })
 
   it('drops another person, keeps one copy, and counts unread rows', () => {
@@ -46,6 +61,8 @@ describe('notification center', () => {
     expect(canUploadReference('CLIENT', 'RESCHEDULED')).toBe(false)
     expect(canUploadReference('CLIENT', 'CANCELLED')).toBe(false)
     expect(canUploadReference('CLIENT', 'COMPLETED')).toBe(false)
+    expect(canUploadReference('CLIENT', 'DENIED')).toBe(false)
+    expect(canUploadReference('CLIENT', 'NO_SHOW')).toBe(false)
     expect(canUploadReference('NAIL_TECH', 'CONFIRMED')).toBe(false)
     expect(delayPhrase(15)).toBe('15 minutes later')
     expect(delayPhrase(-20)).toBe('20 minutes earlier')

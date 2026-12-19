@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { authErrorMessage } from '../auth/api'
-import { checkInAppointment } from '../booking/api'
-import { formatWhen } from '../booking/time'
-import { listAppointments, studioForTechnician } from './api'
+import { checkInAppointment, getAppointmentEligibility } from '../booking/api'
+import { formatWhen, zoneCaption } from '../booking/time'
+import { listAppointments } from './api'
+import { checkInCaption, nextEligibilityRefresh, readEligibility, type VisitEligibility } from './eligibility'
 import { minutes, money, statusLabel } from './format'
 import { Alert, Panel } from './ui'
 import type { AppointmentVisit } from './types'
@@ -11,37 +12,57 @@ import type { AppointmentVisit } from './types'
 export function CheckInPage() {
   const { appointmentId = '' } = useParams()
   const [visit, setVisit] = useState<AppointmentVisit | null>(null)
-  const [zone, setZone] = useState<string | null>(null)
+  const [eligibility, setEligibility] = useState<VisitEligibility | null>(null)
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const [held, setHeld] = useState(false)
 
   useEffect(() => {
     let active = true
-    listAppointments()
-      .then(async (rows) => {
-        const match = rows.find((row) => row.id === appointmentId) ?? null
-        if (!active) return
-        setVisit(match)
-        if (!match) return
-        const studio = await studioForTechnician(match.techId).catch(() => null)
-        if (active) setZone(studio?.timeZone || 'UTC')
-      })
-      .catch((reason: unknown) => {
-        if (active) setError(authErrorMessage(reason, 'This visit could not be opened.'))
-      })
-      .finally(() => {
-        if (active) setLoading(false)
-      })
+    const load = () => {
+      Promise.all([listAppointments(), getAppointmentEligibility(appointmentId).catch(() => null)])
+        .then(([rows, body]) => {
+          if (!active) return
+          const match = rows.find((row) => row.id === appointmentId) ?? null
+          setVisit(match)
+          setEligibility(readEligibility(body) ?? (match ? readEligibility(match) : null))
+        })
+        .catch((reason: unknown) => {
+          if (active) setError(authErrorMessage(reason, 'This visit could not be opened.'))
+        })
+        .finally(() => {
+          if (active) setLoading(false)
+        })
+    }
+    load()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       active = false
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [appointmentId])
 
+  useEffect(() => {
+    if (!eligibility) return
+    const wait = nextEligibilityRefresh(eligibility)
+    if (wait === null) return
+    const timer = window.setTimeout(() => {
+      getAppointmentEligibility(appointmentId)
+        .then((body) => {
+          const next = readEligibility(body)
+          if (next) setEligibility(next)
+        })
+        .catch(() => undefined)
+    }, wait)
+    return () => window.clearTimeout(timer)
+  }, [appointmentId, eligibility])
+
   async function checkIn() {
-    if (!visit || pending) return
+    if (!visit || pending || !eligibility?.canCheckIn) return
     setPending(true)
     setError(null)
     try {
@@ -49,14 +70,16 @@ export function CheckInPage() {
       setVisit((current) => (current ? { ...current, status: result.status || 'CHECKED_IN' } : current))
       setDone(result.message || 'You are checked in.')
     } catch (reason: unknown) {
-      const message = authErrorMessage(reason, 'Check-in is not open for this visit right now.')
-      setError(message)
-      if (/outside the allowed window|not open/i.test(message)) setHeld(true)
+      setError(authErrorMessage(reason, 'Check-in is not open for this visit right now.'))
+      const body = await getAppointmentEligibility(visit.id).catch(() => null)
+      const next = readEligibility(body)
+      if (next) setEligibility(next)
     } finally {
       setPending(false)
     }
   }
 
+  const zone = eligibility?.technicianTimeZone || visit?.technicianTimeZone || 'UTC'
   const checkedIn = visit?.status === 'CHECKED_IN' || done !== null
 
   return (
@@ -72,19 +95,15 @@ export function CheckInPage() {
       {visit ? (
         <div className="mt-4 rounded-3xl bg-[#fffaf7] px-4 py-4 text-sm">
           <p className="text-base font-bold">{visit.serviceName || visit.service?.name || 'Appointment'}</p>
-          <p className="mt-1">{zone ? formatWhen(visit.startAt, zone) : 'Loading studio time…'}</p>
+          <p className="mt-1">{formatWhen(visit.startAt, zone)}</p>
+          <p className="mt-1 text-[#6d5b55]">{zoneCaption(zone, new Date(visit.startAt))}</p>
           <p className="mt-1 text-[#6d5b55]">{money(visit.price)} · {minutes(visit.durationMinutes)}</p>
           <p className="mt-1 text-[#6d5b55]">Status {statusLabel(visit.status)}</p>
           {visit.status !== 'CONFIRMED' && visit.status !== 'CHECKED_IN' ? <p className="mt-3 text-[#6d5b55]">This visit is {statusLabel(visit.status).toLowerCase()}, so check-in is closed.</p> : null}
-          {visit.status === 'CONFIRMED' && zone ? <p className="mt-3 text-[#6d5b55]">Check-in opens near {formatWhen(visit.startAt, zone)}. The studio sets that window.</p> : null}
+          {visit.status === 'CONFIRMED' && eligibility ? <p className="mt-3 text-[#6d5b55]">{checkInCaption(eligibility, formatWhen)}</p> : null}
           {checkedIn ? <p className="mt-3 font-semibold text-[#6e2c3a]">{done || 'You are checked in.'}</p> : null}
-          {visit.status === 'CONFIRMED' && !done && held ? (
-            <button type="button" onClick={() => { setHeld(false); setError(null) }} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
-              Check again
-            </button>
-          ) : null}
-          {visit.status === 'CONFIRMED' && !done && !held ? (
-            <button type="button" disabled={pending} onClick={() => void checkIn()} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
+          {visit.status === 'CONFIRMED' && !done ? (
+            <button type="button" disabled={pending || !eligibility?.canCheckIn} onClick={() => void checkIn()} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
               {pending ? 'Checking in…' : 'Check in'}
             </button>
           ) : null}

@@ -97,6 +97,7 @@ export type RescheduleRequest = {
   createdAt: string
   respondedAt: string | null
   expiresAt: string
+  replacementAppointmentId?: string | null
   appointment?: {
     serviceName: string
     price: number
@@ -201,6 +202,10 @@ export function withdrawRescheduleRequest(id: string): Promise<RescheduleRequest
 
 export function checkInAppointment(id: string): Promise<{ message: string; status: string }> {
   return authorizedJson('POST', `/appointment/${encodeURIComponent(id)}/checkin`)
+}
+
+export function getAppointmentEligibility(id: string): Promise<unknown> {
+  return authorizedJson('GET', `/appointment/${encodeURIComponent(id)}/eligibility`)
 }
 
 export function laterDelayWaivesNotice(request: Pick<RescheduleRequest, 'status' | 'delayMinutes'>): boolean {
