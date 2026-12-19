@@ -1,3 +1,4 @@
+import { statusLabel } from '../client/format'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AuthApiError, authErrorMessage, authorizedJson } from '../auth/api'
@@ -207,7 +208,7 @@ export function BookPage() {
           <Row label="Time zone" value={zoneCaption(zone, new Date(booked.startAt))} />
           <Row label="Price" value={money(booked.price)} />
           <Row label="Duration" value={minutes(booked.durationMinutes)} />
-          <Row label="Status" value={booked.status} />
+          <Row label="Status" value={statusLabel(booked.status)} />
         </dl>
         <div className="mt-4">
           <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
@@ -458,7 +459,7 @@ function Row({ label, value }: { label: string; value: string }) {
 function statusSentence(status: string): string {
   if (status === 'PENDING') return 'Pending. The studio has not confirmed this visit yet.'
   if (status === 'CONFIRMED') return 'Confirmed.'
-  return `Saved with status ${status}.`
+  return `Saved with status ${statusLabel(status)}.`
 }
 
 function linkedDesignId(design: PublicDesign | null, serviceId: string): string | undefined {

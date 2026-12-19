@@ -1,3 +1,4 @@
+import { Inbox } from '../booking/Inbox'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import type { ReactNode } from 'react'
@@ -13,11 +14,12 @@ const links = [
 ]
 
 export function ClientLayout() {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   return (
-    <div className="min-h-dvh bg-[#f3ebe4] text-[#2c211c]" style={font}>
+    <div className="flex min-h-dvh flex-col bg-[#f3ebe4] text-[#2c211c]" style={font}>
       <header className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] items-center justify-between px-4 py-4">
         <p className="text-lg font-bold text-[#6e2c3a]">Your studio</p>
+        {user && <Inbox key={user.id} user={user.id} tech={false} />}
         <button
           type="button"
           onClick={() => {
@@ -28,18 +30,18 @@ export function ClientLayout() {
           Sign out
         </button>
       </header>
-      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-28">
+      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-6">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
-        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-5">
+      <nav className="sticky bottom-0 mt-auto pb-[env(safe-area-inset-bottom)] border-t border-[#e4d3cc] bg-[#fffaf7]">
+        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-[1fr_0.8fr_1.2fr_1.4fr_0.8fr]">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `flex min-h-14 items-center justify-center px-1 text-center text-xs font-semibold sm:text-sm ${
+                `flex min-h-14 items-center justify-center px-0.5 text-center text-[11px] font-semibold sm:text-sm ${
                   isActive ? 'text-[#6e2c3a]' : 'text-[#6d5b55]'
                 }`
               }

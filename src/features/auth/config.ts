@@ -23,6 +23,7 @@ export function homePath(role: UserRole): string {
 }
 
 export function afterSignIn(role: UserRole, from: unknown): string {
+  if (role === 'NAIL_TECH' && typeof from === 'string' && /^\/technician\/appointments\/[\w-]+$/.test(from)) return from
   if (role === 'CLIENT' && typeof from === 'string' && !from.startsWith('//') && (from.startsWith('/client/') || from.startsWith('/checkin/'))) {
     return from
   }

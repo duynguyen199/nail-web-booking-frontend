@@ -1,3 +1,4 @@
+import { Inbox } from '../booking/Inbox'
 import { NavLink, Outlet } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../auth/context'
@@ -15,11 +16,12 @@ const links = [
 ]
 
 export function TechnicianLayout() {
-  const { logout } = useAuth()
+  const { user, logout } = useAuth()
   return (
-    <div className="min-h-dvh bg-[#f3ebe4] text-[#2c211c]" style={font}>
+    <div className="flex min-h-dvh flex-col bg-[#f3ebe4] text-[#2c211c]" style={font}>
       <header className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] items-center justify-between px-4 py-4">
         <p className="text-lg font-bold text-[#6e2c3a]">Your studio</p>
+        {user && <Inbox key={user.id} user={user.id} tech={true} />}
         <button
           type="button"
           onClick={() => {
@@ -30,11 +32,11 @@ export function TechnicianLayout() {
           Sign out
         </button>
       </header>
-      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-28">
+      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-6">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
-        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-7">
+      <nav className="sticky bottom-0 mt-auto pb-[env(safe-area-inset-bottom)] border-t border-[#e4d3cc] bg-[#fffaf7]">
+        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-[1.2fr_0.9fr_1fr_0.9fr_1fr_1.1fr_0.9fr]">
           {links.map((link) => (
             <NavLink
               key={link.to}
