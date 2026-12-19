@@ -167,7 +167,7 @@ function DayColumn({
         <ul className="mt-2 space-y-1">
           {unavailable.map((block) => (
             <li key={block.id} className="rounded-2xl bg-[#f4e4e6] px-2 py-2 text-xs">
-              Unavailable {formatTime(block.startAt, zone)}–{formatTime(block.endAt, zone)} · {block.status}
+              Unavailable {formatTime(block.startAt, zone)}–{formatTime(block.endAt, zone)} · {availabilityLabel(block.status)}
             </li>
           ))}
         </ul>
@@ -401,7 +401,7 @@ function OpenBlocks({ profile, onSaved }: { profile: TechnicianProfile; onSaved:
       <ul className="space-y-2">
         {rows.map((row) => (
           <li key={row.id} className="flex items-center justify-between gap-2 rounded-2xl bg-[#fffaf7] px-3 py-2 text-sm">
-            <span>{formatWhen(row.startAt, profile.timeZone || 'UTC')} · {row.status}</span>
+            <span>{formatWhen(row.startAt, profile.timeZone || 'UTC')} · {availabilityLabel(row.status)}</span>
             <button type="button" className="min-h-11 font-semibold text-[#6e2c3a]" onClick={() => {
               void setAvailabilityStatus(row.id, 'AVAILABLE')
                 .then(() => onSaved())
@@ -414,6 +414,16 @@ function OpenBlocks({ profile, onSaved }: { profile: TechnicianProfile; onSaved:
       </ul>
     </div>
   )
+}
+
+function availabilityLabel(status: string): string {
+  const labels: Record<string, string> = {
+    AVAILABLE: 'Open',
+    BUSY: 'Busy',
+    LUNCH: 'Lunch',
+    ON_HOLD: 'On hold',
+  }
+  return labels[status] ?? status
 }
 
 function hoursToWeek(hours: Record<Weekday, string>): Record<string, string[]> {

@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from '../auth/context'
+import { NotificationBell } from '../notifications/center'
 
 const font = { fontFamily: 'Nunito, ui-sans-serif, system-ui, sans-serif' }
 
@@ -20,6 +21,8 @@ export function TechnicianLayout() {
     <div className="min-h-dvh bg-[#f3ebe4] text-[#2c211c]" style={font}>
       <header className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] items-center justify-between px-4 py-4">
         <p className="text-lg font-bold text-[#6e2c3a]">Your studio</p>
+        <div className="flex items-center gap-1">
+          <NotificationBell />
         <button
           type="button"
           onClick={() => {
@@ -29,19 +32,20 @@ export function TechnicianLayout() {
         >
           Sign out
         </button>
+        </div>
       </header>
-      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-28">
+      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
-        <div className="mx-auto grid w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] grid-cols-7">
+      <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7] pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] overflow-x-auto">
           {links.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `flex min-h-14 items-center justify-center px-0.5 text-center text-[10px] font-semibold leading-tight sm:text-sm ${
+                `flex min-h-14 shrink-0 items-center justify-center px-4 text-sm font-semibold ${
                   isActive ? 'text-[#6e2c3a]' : 'text-[#6d5b55]'
                 }`
               }

@@ -150,6 +150,7 @@ export async function authorizedBlob(path: string): Promise<Blob> {
     let response: Response
     try {
       response = await fetch(`${apiBaseUrl}${path}`, {
+        cache: 'no-store',
         headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
         signal: AbortSignal.timeout(15000),
       })
@@ -313,6 +314,7 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${apiBaseUrl}${path}`, {
+      cache: 'no-store',
       method: options.method,
       headers: {
         Accept: 'application/json',

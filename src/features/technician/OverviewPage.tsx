@@ -7,7 +7,8 @@ import { StatusBadge } from '../booking/status'
 import { chosenSlot } from '../booking/submit'
 import { formatTime, formatWhen, shiftDate, todayInZone, zoneCaption } from '../booking/time'
 import { useConfirm } from '../confirmContext'
-import { money, minutes } from '../client/format'
+import { minutes, money, statusLabel } from '../client/format'
+import { AppointmentReferences } from '../booking/references'
 import {
   acceptAppointment,
   cancelTechAppointment,
@@ -161,9 +162,10 @@ export function OverviewPage() {
               <Row label="When" value={`${formatWhen(selected.startAt, zone)} – ${formatTime(selected.endAt, zone)}`} />
               <Row label="Time zone" value={zoneCaption(zone, new Date(selected.startAt))} />
               <Row label="Cleaning buffer" value={minutes(selected.bufferMinutes)} />
-              <Row label="Status" value={selected.status} />
+              <Row label="Status" value={statusLabel(selected.status)} />
               <Row label="Notes" value={selected.reason || 'No notes'} />
             </dl>
+            <AppointmentReferences appointmentId={selected.id} allowUpload={false} />
             <p className="mt-3 text-sm text-[#6d5b55]">The price and duration are the ones saved when the visit was booked.</p>
             {selected.status === 'CHECKED_IN' ? <p className="mt-2 text-sm">The client is checked in.</p> : null}
             {selected.status === 'NO_SHOW' ? <p className="mt-2 text-sm">This visit was marked as a no-show.</p> : null}
