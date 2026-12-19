@@ -34,10 +34,10 @@ export function TechnicianLayout() {
         </button>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-28">
+      <main className="mx-auto w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7]">
+      <nav className="fixed inset-x-0 bottom-0 border-t border-[#e4d3cc] bg-[#fffaf7] pb-[env(safe-area-inset-bottom)]">
         <div className="mx-auto flex w-full max-w-[32rem] md:max-w-[40rem] lg:max-w-[56rem] overflow-x-auto">
           {links.map((link) => (
             <NavLink

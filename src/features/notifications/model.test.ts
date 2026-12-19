@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asNotificationList, canUploadReference, delayPhrase, mergeNotices, notificationDestination, notificationTypeLabel, unreadCount, type AppNotification } from './model'
+import { asNotificationList, canUploadReference, delayPhrase, mergeNotices, notificationDestination, notificationTypeLabel, relativeTime, unreadCount, type AppNotification } from './model'
 
 function notice(patch: Partial<AppNotification>): AppNotification {
   return {
@@ -49,5 +49,15 @@ describe('notification center', () => {
     expect(canUploadReference('NAIL_TECH', 'CONFIRMED')).toBe(false)
     expect(delayPhrase(15)).toBe('15 minutes later')
     expect(delayPhrase(-20)).toBe('20 minutes earlier')
+  })
+
+  it('writes notification times in readable words', () => {
+    const now = Date.parse('2026-12-18T20:00:00.000Z')
+    const zone = 'America/New_York'
+    expect(relativeTime('2026-12-18T19:59:30.000Z', now, zone)).toBe('Just now')
+    expect(relativeTime('2026-12-18T19:55:00.000Z', now, zone)).toBe('5 minutes ago')
+    expect(relativeTime('2026-12-18T18:00:00.000Z', now, zone)).toBe('2 hours ago')
+    expect(relativeTime('2026-12-17T20:00:00.000Z', now, zone)).toBe('Yesterday')
+    expect(relativeTime('2026-12-10T20:00:00.000Z', now, zone)).toBe('Dec 10, 2026')
   })
 })

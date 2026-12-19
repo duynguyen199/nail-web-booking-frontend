@@ -36,15 +36,17 @@ export function requestStatusLabel(status: string): string {
 
 export function countdown(expiresAt: string, now: number): { expired: boolean; label: string } {
   const end = Date.parse(expiresAt)
-  if (Number.isNaN(end)) return { expired: true, label: 'Expired' }
-  const left = end - now
-  if (left <= 0) return { expired: true, label: 'Expired' }
-  const totalMinutes = Math.floor(left / 60_000)
-  const hours = Math.floor(totalMinutes / 60)
+  if (Number.isNaN(end) || end <= now) return { expired: true, label: 'Expired' }
+  const totalMinutes = Math.floor((end - now) / 60_000)
+  if (totalMinutes <= 0) return { expired: false, label: 'less than a minute remaining' }
+  const days = Math.floor(totalMinutes / (60 * 24))
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60)
   const minutes = totalMinutes % 60
-  if (hours > 0) return { expired: false, label: `${hours}h ${minutes}m` }
-  if (minutes > 0) return { expired: false, label: `${minutes}m` }
-  return { expired: false, label: 'under a minute' }
+  const parts: string[] = []
+  if (days > 0) parts.push(`${days} ${days === 1 ? 'day' : 'days'}`)
+  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`)
+  if (minutes > 0) parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`)
+  return { expired: false, label: `${parts.join(', ')} remaining` }
 }
 
 export function acceptanceState(input: {
@@ -86,12 +88,12 @@ export function waiverMessage(input: {
   if (input.requestStatus !== 'PENDING') return null
   if (Date.parse(input.expiresAt) <= input.now) return null
   if (input.delayMinutes >= DELAY_WAIVER_MINUTES) {
-    return 'You can cancel inside the usual notice window. This proposal moves the visit later by at least 10 minutes.'
+    return 'This visit moves later by at least 10 minutes. The studio checks its cancellation policy when you cancel.'
   }
   if (input.delayMinutes > 0) {
-    return 'This later change is under 10 minutes, so the usual cancellation notice still applies.'
+    return 'This later change is under 10 minutes. The usual cancellation notice still applies, and the studio checks it when you cancel.'
   }
-  return 'An earlier time does not waive the cancellation notice.'
+  return 'An earlier time does not remove the usual cancellation notice. The studio checks that when you cancel.'
 }
 
 export function formatInstant(iso: string, timeZone: string): string {

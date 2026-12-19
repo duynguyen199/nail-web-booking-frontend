@@ -16,6 +16,7 @@ export function CheckInPage() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
+  const [held, setHeld] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -48,7 +49,9 @@ export function CheckInPage() {
       setVisit((current) => (current ? { ...current, status: result.status || 'CHECKED_IN' } : current))
       setDone(result.message || 'You are checked in.')
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'Check-in is not open for this visit right now.'))
+      const message = authErrorMessage(reason, 'Check-in is not open for this visit right now.')
+      setError(message)
+      if (/outside the allowed window|not open/i.test(message)) setHeld(true)
     } finally {
       setPending(false)
     }
@@ -72,9 +75,15 @@ export function CheckInPage() {
           <p className="mt-1">{zone ? formatWhen(visit.startAt, zone) : 'Loading studio time…'}</p>
           <p className="mt-1 text-[#6d5b55]">{money(visit.price)} · {minutes(visit.durationMinutes)}</p>
           <p className="mt-1 text-[#6d5b55]">Status {statusLabel(visit.status)}</p>
-          {visit.status !== 'CONFIRMED' && visit.status !== 'CHECKED_IN' ? <p className="mt-3 text-[#6d5b55]">Check-in is only available for a confirmed visit, and the studio decides when that window is open.</p> : null}
+          {visit.status !== 'CONFIRMED' && visit.status !== 'CHECKED_IN' ? <p className="mt-3 text-[#6d5b55]">This visit is {statusLabel(visit.status).toLowerCase()}, so check-in is closed.</p> : null}
+          {visit.status === 'CONFIRMED' && zone ? <p className="mt-3 text-[#6d5b55]">Check-in opens near {formatWhen(visit.startAt, zone)}. The studio sets that window.</p> : null}
           {checkedIn ? <p className="mt-3 font-semibold text-[#6e2c3a]">{done || 'You are checked in.'}</p> : null}
-          {visit.status === 'CONFIRMED' && !done ? (
+          {visit.status === 'CONFIRMED' && !done && held ? (
+            <button type="button" onClick={() => { setHeld(false); setError(null) }} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
+              Check again
+            </button>
+          ) : null}
+          {visit.status === 'CONFIRMED' && !done && !held ? (
             <button type="button" disabled={pending} onClick={() => void checkIn()} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
               {pending ? 'Checking in…' : 'Check in'}
             </button>

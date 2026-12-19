@@ -242,11 +242,11 @@ export function DelayComposer({
                   </p>
                 ) : null}
                 {request.status === 'PENDING' ? (
-                  <p aria-live="polite">{clock.expired ? 'Expired' : `Expires in ${clock.label}`}</p>
+                  <p aria-live="polite">{clock.expired ? 'This proposal has expired.' : `${clock.label}. Respond by ${formatWhen(request.expiresAt, zone)}.`}</p>
                 ) : null}
                 {request.reason ? <p>{request.reason}</p> : null}
-                {request.status === 'PENDING' && !clock.expired ? (
-                  <button type="button" onClick={() => void withdraw(request.id)} className="mt-2 min-h-11 rounded-full border border-[#c48b93] px-3 text-sm font-semibold text-[#6e2c3a]">
+                {request.status === 'PENDING' ? (
+                  <button type="button" disabled={clock.expired} onClick={() => void withdraw(request.id)} className="mt-2 min-h-11 rounded-full border border-[#c48b93] px-3 text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">
                     Withdraw request
                   </button>
                 ) : null}

@@ -43,6 +43,8 @@ export function VisitsPage() {
   const [studios, setStudios] = useState<Record<string, StudioFacts>>({})
   const [slotNonce, setSlotNonce] = useState(0)
   const [requests, setRequests] = useState<RescheduleRequest[]>([])
+  const [checkInHold, setCheckInHold] = useState<string | null>(null)
+  const expiredRefresh = useRef('')
 
   async function reload() {
     const [rows, pendingRequests] = await Promise.all([
@@ -85,6 +87,13 @@ export function VisitsPage() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    const key = requests.filter((request) => request.status === 'PENDING' && countdown(request.expiresAt, now).expired).map((request) => request.id).join(',')
+    if (!key || expiredRefresh.current === key) return
+    expiredRefresh.current = key
+    void reload().catch(() => undefined)
+  }, [now, requests])
 
   const selected = visits.find((visit) => visit.id === appointmentId) ?? null
 
@@ -157,7 +166,9 @@ export function VisitsPage() {
       await checkInAppointment(visit.id)
       await reload()
     } catch (reason: unknown) {
-      setError(authErrorMessage(reason, 'Check-in is not open for this visit right now.'))
+      const message = authErrorMessage(reason, 'Check-in is not open for this visit right now.')
+      setError(message)
+      if (/outside the allowed window|not open/i.test(message)) setCheckInHold(visit.id)
     } finally {
       setPending(false)
     }
@@ -264,25 +275,28 @@ export function VisitsPage() {
               })
               return (
                 <div key={request.id} className="mt-4 rounded-3xl bg-[#f4e4e6] px-4 py-4">
-                  <h3 className="text-base font-bold">{!decision.open && request.status === 'PENDING' ? decision.reason : requestStatusLabel(shown)}</h3>
+                  <h3 className="text-base font-bold">{request.status === 'PENDING' && decision.open ? 'Your technician requested a time change.' : (!decision.open && request.status === 'PENDING' ? decision.reason : requestStatusLabel(shown))}</h3>
+                  <p className="mt-1 text-sm">{selected.tech?.username || 'Your technician'} · {studios[selected.techId]?.businessName || 'Studio'}</p>
                   <p className="mt-1 text-sm">Original {formatWhen(request.originalStartAt, zone)}</p>
                   <p className="text-sm">Proposed {formatWhen(request.proposedStartAt, zone)}</p>
                   <p className="text-sm">{delayPhrase(request.delayMinutes)}</p>
                   <p className="mt-1 text-sm text-[#6d5b55]">
                     {request.appointment?.serviceName || selected.serviceName} · {money(request.appointment?.price ?? selected.price)} · {minutes(request.appointment?.durationMinutes ?? selected.durationMinutes)}
                   </p>
-                  {request.status === 'PENDING' && !clock.expired ? (
-                    <p className="mt-2 text-sm" aria-live="polite">{`Expires in ${clock.label}`}</p>
+                  {request.status === 'PENDING' ? (
+                    <p className="mt-2 text-sm" aria-live="polite">
+                      {clock.expired ? 'This proposal has expired.' : `${clock.label}. Respond by ${formatWhen(request.expiresAt, zone)}.`}
+                    </p>
                   ) : null}
                   {request.reason ? <p className="mt-1 text-sm text-[#6d5b55]">{request.reason}</p> : null}
                   {request.personalizedMessage ? <p className="mt-1 text-sm">{request.personalizedMessage}</p> : null}
                   {waiver ? <p className="mt-2 text-sm text-[#6d5b55]">{waiver}</p> : null}
-                  {decision.open ? (
+                  {request.status === 'PENDING' ? (
                     <>
-                      <p className="mt-2 text-sm text-[#6d5b55]">Your original time stays reserved until you accept. Accepting books a new visit and keeps this one as the earlier record. Declining keeps the original time. You can also choose another time below.</p>
+                      {decision.open ? <p className="mt-2 text-sm text-[#6d5b55]">Your original time stays reserved until you accept. Accepting books a new visit and keeps this one as the earlier record. Keeping the original time leaves this visit unchanged.</p> : null}
                       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <button type="button" disabled={pending} onClick={() => void answer(request, 'accept')} className="min-h-12 rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">Accept new time</button>
-                        <button type="button" disabled={pending} onClick={() => void answer(request, 'decline')} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">Keep original time</button>
+                        <button type="button" disabled={pending || !decision.open} onClick={() => void answer(request, 'accept')} className="min-h-12 rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">Accept new time</button>
+                        <button type="button" disabled={pending || !decision.open} onClick={() => void answer(request, 'decline')} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">Keep original time</button>
                       </div>
                     </>
                   ) : null}
@@ -290,14 +304,27 @@ export function VisitsPage() {
               )
             })}
             {selected.status === 'CONFIRMED' ? (
-              <button type="button" disabled={pending} onClick={() => void checkIn(selected)} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
-                Check in
-              </button>
+              <div className="mt-4">
+                <p className="text-sm text-[#6d5b55]">Check-in opens near {formatWhen(selected.startAt, zone)}. The studio sets that window.</p>
+                {checkInHold === selected.id ? (
+                  <button type="button" onClick={() => { setCheckInHold(null); setError(null) }} className="mt-2 flex min-h-12 w-full items-center justify-center rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
+                    Check again
+                  </button>
+                ) : (
+                  <button type="button" disabled={pending} onClick={() => void checkIn(selected)} className="mt-2 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">
+                    {pending ? 'Checking in…' : 'Check in'}
+                  </button>
+                )}
+              </div>
+            ) : null}
+            {selected.status === 'CHECKED_IN' ? <p className="mt-4 text-sm font-semibold text-[#6e2c3a]">You are checked in.</p> : null}
+            {selected.status !== 'CONFIRMED' && selected.status !== 'CHECKED_IN' && selected.status !== 'PENDING' ? (
+              <p className="mt-4 text-sm text-[#6d5b55]">This visit is {statusLabel(selected.status).toLowerCase()}, so check-in, moving, and cancelling are closed.</p>
             ) : null}
             {canChangeVisit(selected.status) ? (
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button type="button" disabled={pending} onClick={() => void cancel(selected)} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a] disabled:opacity-60">
-                  Cancel visit
+                  Cancel appointment
                 </button>
                 <button type="button" onClick={() => setMoving((current) => !current)} className="min-h-12 rounded-full border border-[#c48b93] text-sm font-semibold text-[#6e2c3a]">
                   {moving ? 'Close times' : (requests.some((request) => request.appointmentId === selected.id && request.status === 'PENDING') ? 'Choose another time' : 'Move visit')}

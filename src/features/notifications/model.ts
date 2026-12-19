@@ -102,6 +102,27 @@ export function canUploadReference(role: string, status: string): boolean {
   return role === 'CLIENT' && !HISTORICAL.has(status)
 }
 
+export function relativeTime(iso: string, now = Date.now(), timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'): string {
+  const then = Date.parse(iso)
+  if (Number.isNaN(then)) return iso
+  const zone = timeZone
+  const dayKey = (value: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value))
+  const delta = now - then
+  if (delta < 60_000) return 'Just now'
+  if (dayKey(then) === dayKey(now)) {
+    if (delta < 60 * 60_000) {
+      const minutes = Math.floor(delta / 60_000)
+      return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`
+    }
+    const hours = Math.floor(delta / (60 * 60_000))
+    return hours === 1 ? '1 hour ago' : `${hours} hours ago`
+  }
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (dayKey(then) === dayKey(yesterday.getTime())) return 'Yesterday'
+  return new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(then))
+}
+
 export function delayPhrase(minutes: number): string {
   if (minutes > 0) return `${minutes} minutes later`
   if (minutes < 0) return `${Math.abs(minutes)} minutes earlier`
