@@ -1,6 +1,8 @@
+import { findStudio } from './studioFacts'
+import { statusLabel } from '../client/format'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { authErrorMessage, authorizedJson } from '../auth/api'
+import { authErrorMessage } from '../auth/api'
 import { checkInAppointment } from '../booking/api'
 import { formatWhen } from '../booking/time'
 import { listAppointments } from './api'
@@ -25,7 +27,7 @@ export function CheckInPage() {
         if (!active) return
         setVisit(match)
         if (!match) return
-        const studio = await authorizedJson<{ timeZone: string | null }>('GET', `/nail-tech-profile/${encodeURIComponent(match.techId)}`).catch(() => null)
+        const studio = await findStudio(match.techId).catch(() => null)
         if (active && studio?.timeZone) setZone(studio.timeZone)
       })
       .catch((reason: unknown) => {
@@ -71,7 +73,7 @@ export function CheckInPage() {
           <p className="text-base font-bold">{visit.serviceName || visit.service?.name || 'Appointment'}</p>
           <p className="mt-1">{formatWhen(visit.startAt, zone)}</p>
           <p className="mt-1 text-[#6d5b55]">{money(visit.price)} · {minutes(visit.durationMinutes)}</p>
-          <p className="mt-1 text-[#6d5b55]">Status {visit.status}</p>
+          <p className="mt-1 text-[#6d5b55]">Status {statusLabel(visit.status)}</p>
           {checkedIn ? <p className="mt-3 font-semibold text-[#6e2c3a]">{done || 'You are checked in.'}</p> : null}
           {visit.status === 'CONFIRMED' && !done ? (
             <button type="button" disabled={pending} onClick={() => void checkIn()} className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-[#6e2c3a] text-sm font-semibold text-[#f6f0ea] disabled:opacity-60">

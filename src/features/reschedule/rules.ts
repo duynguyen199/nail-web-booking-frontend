@@ -86,7 +86,7 @@ export function waiverMessage(input: {
   if (input.requestStatus !== 'PENDING') return null
   if (Date.parse(input.expiresAt) <= input.now) return null
   if (input.delayMinutes >= DELAY_WAIVER_MINUTES) {
-    return 'You can cancel inside the usual notice window. This proposal moves the visit later by at least 10 minutes.'
+    return 'This visit moves later by at least 10 minutes. The studio’s cancellation policy is checked when you cancel.'
   }
   if (input.delayMinutes > 0) {
     return 'This later change is under 10 minutes, so the usual cancellation notice still applies.'

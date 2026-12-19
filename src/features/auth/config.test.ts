@@ -17,3 +17,7 @@ describe('afterSignIn', () => {
     expect(afterSignIn('CLIENT', '//evil.example')).toBe('/client')
   })
 })
+it('returns technicians to their appointment link after login', () => {
+  expect(afterSignIn('NAIL_TECH', '/technician/appointments/visit-1')).toBe('/technician/appointments/visit-1')
+  expect(afterSignIn('NAIL_TECH', '/technician/appointments/../admin')).toBe('/technician')
+})

@@ -1,3 +1,5 @@
+import { References } from '../booking/References'
+import { useNow } from '../reschedule/useNow'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AuthApiError, authErrorMessage } from '../auth/api'
@@ -40,6 +42,7 @@ const groups: Array<{ id: VisitBucket | 'today'; label: string }> = [
 
 export function OverviewPage() {
   const { user } = useAuth()
+  const now = useNow(15000)
   const { appointmentId = '' } = useParams()
   const navigate = useNavigate()
   const confirm = useConfirm()
@@ -161,9 +164,10 @@ export function OverviewPage() {
               <Row label="When" value={`${formatWhen(selected.startAt, zone)} – ${formatTime(selected.endAt, zone)}`} />
               <Row label="Time zone" value={zoneCaption(zone, new Date(selected.startAt))} />
               <Row label="Cleaning buffer" value={minutes(selected.bufferMinutes)} />
-              <Row label="Status" value={selected.status} />
+
               <Row label="Notes" value={selected.reason || 'No notes'} />
             </dl>
+            <References key={selected.id} visit={selected.id} />
             <p className="mt-3 text-sm text-[#6d5b55]">The price and duration are the ones saved when the visit was booked.</p>
             {selected.status === 'CHECKED_IN' ? <p className="mt-2 text-sm">The client is checked in.</p> : null}
             {selected.status === 'NO_SHOW' ? <p className="mt-2 text-sm">This visit was marked as a no-show.</p> : null}
@@ -199,7 +203,7 @@ export function OverviewPage() {
                   {moving ? 'Close times' : actions.propose ? 'Propose another time' : 'Reschedule'}
                 </button>
               ) : null}
-              {actions.complete ? (
+              {actions.complete && Date.parse(selected.startAt) <= now ? (
                 <button type="button" disabled={pending} onClick={() => void run(async () => {
                   const accepted = await confirm({ title: 'Mark this visit complete?', body: 'The saved price stays on the record. This does not take a payment.', confirmLabel: 'Complete visit' })
                   if (!accepted) return
